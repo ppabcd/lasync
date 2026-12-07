@@ -158,7 +158,8 @@ private struct PeerRow: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
-                Button("Kirim File…") { store.pickAndSend(to: peer) }
+                Button("Kirim…") { store.pickAndSend(to: peer) }
+                    .help("Pilih file atau folder untuk dikirim ke \(peer.name)")
                     .controlSize(.small)
                 Menu {
                     Button("Tes Kecepatan") { store.speedTest(peer) }
@@ -348,7 +349,7 @@ private struct TransfersSection: View {
     var body: some View {
         Section("Transfer") {
             ForEach(store.jobs) { j in
-                TransferRow(symbol: "arrow.up.circle", name: j.name,
+                TransferRow(symbol: j.isFolder ? "folder" : "arrow.up.circle", name: j.name,
                             fraction: j.status == "done" || j.status == "failed" ? nil : j.fraction,
                             status: jobStatus(j), failed: j.status == "failed")
             }
@@ -364,13 +365,16 @@ private struct TransfersSection: View {
 
     private func jobStatus(_ j: Job) -> String {
         switch j.status {
-        case "done": return "Terkirim ke \(j.peer) · \(humanSize(j.size))"
+        case "done":
+            return j.isFolder ? "Terkirim ke \(j.peer) · \(j.files ?? 0) file, \(humanSize(j.size))"
+                : "Terkirim ke \(j.peer) · \(humanSize(j.size))"
         case "failed": return "Gagal: \(j.error ?? "")"
         case "hashing", "queued": return "Menyiapkan…"
         case "waiting": return "Menunggu jalur ke \(j.peer)…"
         case "verifying": return "Memeriksa…"
         default:
-            return "Ke \(j.peer) · \(Int(j.fraction * 100))% · \(Int(j.speedMbs)) MB/s \(viaLabel(j.via))"
+            let files = j.isFolder ? " · \(j.filesDone ?? 0)/\(j.files ?? 0) file" : ""
+            return "Ke \(j.peer) · \(Int(j.fraction * 100))%\(files) · \(Int(j.speedMbs)) MB/s \(viaLabel(j.via))"
         }
     }
 }
@@ -424,7 +428,7 @@ private struct ReceivedRow: View {
                     .resizable().frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.name).lineLimit(1).truncationMode(.middle)
-                    Text("\(item.from) · \(humanSize(item.size)) · \(item.at.formatted(date: .omitted, time: .shortened))")
+                    Text("\(item.from) · \(item.folder == true ? "\(item.files ?? 0) file, " : "")\(humanSize(item.size)) · \(item.at.formatted(date: .omitted, time: .shortened))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)

@@ -64,7 +64,11 @@ func sendOne(peer, file string) error {
 	if err := api("POST", "/api/send", map[string]string{"peer": peer, "file": abs}, &j); err != nil {
 		return err
 	}
-	fmt.Printf("kirim %s → %s\n", filepath.Base(abs), j.Peer)
+	if j.Folder {
+		fmt.Printf("kirim folder %s (%d file, %s) → %s\n", filepath.Base(abs), j.Files, human(j.Size), j.Peer)
+	} else {
+		fmt.Printf("kirim %s → %s\n", filepath.Base(abs), j.Peer)
+	}
 	tty := isTTY()
 	for {
 		time.Sleep(300 * time.Millisecond)
@@ -76,15 +80,23 @@ func sendOne(peer, file string) error {
 			pct = float64(j.Sent) * 100 / float64(j.Size)
 		}
 		if tty {
-			fmt.Printf("\r%-9s %5.1f%%  %s / %s  %6.1f MB/s  via %-15s", j.Status, pct,
-				human(j.Sent), human(j.Size), j.SpeedMBs, j.Via)
+			files := ""
+			if j.Folder {
+				files = fmt.Sprintf("  %d/%d file", j.FilesDone, j.Files)
+			}
+			fmt.Printf("\r\033[K%-9s %5.1f%%  %s / %s  %6.1f MB/s  via %-15s%s", j.Status, pct,
+				human(j.Sent), human(j.Size), j.SpeedMBs, j.Via, files)
 		}
 		switch j.Status {
 		case "done":
 			if tty {
 				fmt.Println()
 			}
-			fmt.Printf("✅ tersimpan di %s: %s (%s, %.0f MB/s)\n", j.Peer, j.Saved, human(j.Size), j.SpeedMBs)
+			if j.Folder {
+				fmt.Printf("✅ folder tersimpan di %s: %s (%d file, %s, %.0f MB/s)\n", j.Peer, j.Saved, j.Files, human(j.Size), j.SpeedMBs)
+			} else {
+				fmt.Printf("✅ tersimpan di %s: %s (%s, %.0f MB/s)\n", j.Peer, j.Saved, human(j.Size), j.SpeedMBs)
+			}
 			return nil
 		case "failed":
 			if tty {

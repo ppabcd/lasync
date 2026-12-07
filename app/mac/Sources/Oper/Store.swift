@@ -64,15 +64,16 @@ final class Store: ObservableObject {
         for r in items where !seen.contains(r.id) {
             let c = UNMutableNotificationContent()
             c.title = "File diterima"
-            c.body = "\(r.name) dari \(r.from) (\(humanSize(r.size)))"
+            c.body = r.folder == true
+            ? "Folder \(r.name) dari \(r.from) (\(r.files ?? 0) file, \(humanSize(r.size)))"
+            : "\(r.name) dari \(r.from) (\(humanSize(r.size)))"
             c.sound = .default
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: r.id, content: c, trigger: nil))
         }
     }
 
     func send(to peer: Peer, urls: [URL]) {
-        let files = urls.filter { !$0.hasDirectoryPath }
-        if files.count < urls.count { show("Folder belum didukung, dilewati") }
+        let files = urls
         guard !files.isEmpty else { return }
         Task {
             var failed: [String] = []
@@ -91,7 +92,8 @@ final class Store: ObservableObject {
         panel.title = "Kirim ke \(peer.name)"
         panel.prompt = "Kirim"
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
+        panel.canChooseDirectories = true
+        panel.message = "Pilih file atau folder"
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK { send(to: peer, urls: panel.urls) }
     }

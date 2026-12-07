@@ -26,6 +26,14 @@ type uploadMeta struct {
 	SHA256 string `json:"sha256"`
 	From   string `json:"from"`
 
+	// Bagian dari kiriman folder: Dir = folder tujuan relatif (sudah termasuk nama
+	// folder akar yang sudah dibuat unik), Last = file terakhir dari kiriman itu.
+	Dir        string `json:"dir,omitempty"`
+	Batch      string `json:"batch,omitempty"`
+	Last       bool   `json:"last,omitempty"`
+	BatchFiles int    `json:"batch_files,omitempty"`
+	BatchSize  int64  `json:"batch_size,omitempty"`
+
 	mu sync.Mutex
 }
 
@@ -51,11 +59,13 @@ type Incoming struct {
 
 // Received: file yang sudah selesai diterima.
 type Received struct {
-	Name string    `json:"name"`
-	From string    `json:"from"`
-	Path string    `json:"path"`
-	Size int64     `json:"size"`
-	At   time.Time `json:"at"`
+	Name   string    `json:"name"`
+	From   string    `json:"from"`
+	Path   string    `json:"path"`
+	Size   int64     `json:"size"`
+	At     time.Time `json:"at"`
+	Folder bool      `json:"folder,omitempty"` // kiriman folder: Path = folder, Files = jumlah file
+	Files  int       `json:"files,omitempty"`
 }
 
 func newUploadStore(dir string) (*UploadStore, error) {
@@ -102,6 +112,11 @@ func (u *UploadStore) received() []Received {
 
 func (u *UploadStore) partPath(id string) string { return filepath.Join(u.dir, ".partial", id+".part") }
 func (u *UploadStore) metaPath(id string) string { return filepath.Join(u.dir, ".partial", id+".json") }
+
+// validHex: string hex kecil dengan panjang min..max.
+func validHex(s string, min, max int) bool {
+	return len(s) >= min && len(s) <= max && strings.Trim(s, "0123456789abcdef") == ""
+}
 
 func validID(id string) bool {
 	return len(id) == 24 && strings.Trim(id, "0123456789abcdef") == ""
@@ -150,6 +165,13 @@ func (d *Daemon) handleStart(w http.ResponseWriter, r *http.Request) {
 		Size   int64  `json:"size"`
 		SHA256 string `json:"sha256"`
 		From   string `json:"from"`
+
+		Dir        string `json:"dir"`
+		Batch      string `json:"batch"`
+		BatchName  string `json:"batch_name"`
+		BatchTotal int    `json:"batch_total"`
+		BatchIndex int    `json:"batch_index"`
+		BatchSize  int64  `json:"batch_size"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&req); err != nil {
 		writeErr(w, 400, "json tidak valid")
@@ -160,13 +182,36 @@ func (d *Daemon) handleStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "nama/ukuran/hash tidak valid")
 		return
 	}
-	h := sha256.Sum256([]byte(req.SHA256 + "|" + name + "|" + req.From))
+	u := d.uploads
+	var dir string
+	if req.Batch != "" {
+		if !validHex(req.Batch, 16, 64) || req.BatchTotal <= 0 || req.BatchIndex < 0 || req.BatchIndex >= req.BatchTotal {
+			writeErr(w, 400, "kiriman folder tidak valid")
+			return
+		}
+		rel, ok := cleanRelDir(req.Dir)
+		if !ok {
+			writeErr(w, 400, "nama folder tidak valid")
+			return
+		}
+		root, err := u.batchRoot(req.From, req.Batch, rel)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		dir = root
+		if i := strings.Index(rel, "/"); i >= 0 {
+			dir += rel[i:]
+		}
+	}
+	h := sha256.Sum256([]byte(req.SHA256 + "|" + name + "|" + req.From + "|" + req.Batch + "|" + dir))
 	id := hex.EncodeToString(h[:])[:24]
 
-	u := d.uploads
 	m := u.lookup(id)
 	if m == nil {
-		m = &uploadMeta{ID: id, Name: name, Size: req.Size, SHA256: strings.ToLower(req.SHA256), From: req.From}
+		m = &uploadMeta{ID: id, Name: name, Size: req.Size, SHA256: strings.ToLower(req.SHA256), From: req.From,
+			Dir: dir, Batch: req.Batch, Last: req.Batch != "" && req.BatchIndex == req.BatchTotal-1,
+			BatchFiles: req.BatchTotal, BatchSize: req.BatchSize}
 		b, _ := json.Marshal(m)
 		if err := os.WriteFile(u.metaPath(id), b, 0o644); err != nil {
 			writeErr(w, 500, err.Error())
@@ -194,7 +239,11 @@ func (d *Daemon) handleStart(w http.ResponseWriter, r *http.Request) {
 	} else {
 		log.Printf("📥 terima %s (%s) dari %s", m.Name, human(m.Size), m.From)
 	}
-	writeJSON(w, 200, map[string]any{"id": id, "offset": offset})
+	resp := map[string]any{"id": id, "offset": offset}
+	if m.Batch != "" {
+		resp["dir"] = m.Dir // tanda penerima mengerti kiriman folder
+	}
+	writeJSON(w, 200, resp)
 }
 
 func (d *Daemon) handleChunk(w http.ResponseWriter, r *http.Request) {
@@ -283,23 +332,48 @@ func (d *Daemon) handleDone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	final := uniquePath(u.dir, m.Name)
+	dstDir := u.dir
+	if m.Dir != "" {
+		dstDir = filepath.Join(u.dir, filepath.FromSlash(m.Dir))
+		if err := os.MkdirAll(dstDir, 0o755); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if err := insideRoot(u.dir, filepath.Join(dstDir, m.Name)); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	}
+	final := uniquePath(dstDir, m.Name)
 	if err := os.Rename(part, final); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
 	os.Remove(u.metaPath(id))
+	resp := map[string]string{"saved": final}
 	u.mu.Lock()
 	delete(u.m, id)
 	delete(u.in, id)
 	u.done[id] = final
-	u.hist = append(u.hist, Received{Name: filepath.Base(final), From: m.From, Path: final, Size: m.Size, At: time.Now()})
-	if len(u.hist) > 100 {
-		u.hist = u.hist[len(u.hist)-100:]
+	switch {
+	case m.Batch == "":
+		u.addHist(Received{Name: filepath.Base(final), From: m.From, Path: final, Size: m.Size, At: time.Now()})
+	case m.Last:
+		// satu entri (dan satu notifikasi) untuk seluruh folder
+		root := strings.SplitN(m.Dir, "/", 2)[0]
+		rootPath := filepath.Join(u.dir, root)
+		u.addHist(Received{Name: root, From: m.From, Path: rootPath, Size: m.BatchSize, At: time.Now(),
+			Folder: true, Files: m.BatchFiles})
+		resp["folder"] = rootPath
 	}
 	u.mu.Unlock()
-	log.Printf("✅ diterima: %s (%s) dari %s", final, human(m.Size), m.From)
-	writeJSON(w, 200, map[string]string{"saved": final})
+	if m.Last {
+		u.forgetBatch(m.From, m.Batch)
+		log.Printf("✅ diterima folder: %s (%d file, %s) dari %s", resp["folder"], m.BatchFiles, human(m.BatchSize), m.From)
+	} else if m.Batch == "" {
+		log.Printf("✅ diterima: %s (%s) dari %s", final, human(m.Size), m.From)
+	}
+	writeJSON(w, 200, resp)
 }
 
 // safeName: ambil nama file saja dan buang karakter yang dilarang Windows.
@@ -351,4 +425,57 @@ func human(n int64) string {
 		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
 	}
 	return fmt.Sprintf("%d B", n)
+}
+
+// addHist: u.mu dipegang.
+func (u *UploadStore) addHist(x Received) {
+	u.hist = append(u.hist, x)
+	if len(u.hist) > 100 {
+		u.hist = u.hist[len(u.hist)-100:]
+	}
+}
+
+// cleanRelDir: folder relatif dari pengirim, tiap bagian dibersihkan seperti nama file
+// (karakter terlarang Windows diganti "_"). ".." / kosong / nama perangkat DOS ditolak.
+func cleanRelDir(dir string) (string, bool) {
+	dir = strings.ReplaceAll(dir, "\\", "/")
+	if dir == "" || strings.HasPrefix(dir, "/") {
+		return "", false
+	}
+	segs := strings.Split(dir, "/")
+	if len(segs) > 64 {
+		return "", false
+	}
+	for i, s := range segs {
+		c := safeName(s)
+		if c == "" || reservedWin(c) { // safeName("..") == ""
+			return "", false
+		}
+		segs[i] = c
+	}
+	return strings.Join(segs, "/"), true
+}
+
+// batchRoot: nama folder akar untuk satu kiriman folder. Dipilih sekali (dibuat unik
+// kalau "Foto" sudah ada -> "Foto (1)") dan diingat di disk supaya file berikutnya,
+// juga setelah restart, masuk ke folder yang sama.
+func (u *UploadStore) batchRoot(from, batch, rel string) (string, error) {
+	name := strings.SplitN(rel, "/", 2)[0]
+	h := sha256.Sum256([]byte(from + "|" + batch))
+	p := filepath.Join(u.dir, ".partial", "batch-"+hex.EncodeToString(h[:])[:24])
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if b, err := os.ReadFile(p); err == nil && len(b) > 0 {
+		return string(b), nil
+	}
+	root := filepath.Base(uniquePath(u.dir, name))
+	if err := os.MkdirAll(filepath.Join(u.dir, root), 0o755); err != nil {
+		return "", err
+	}
+	return root, os.WriteFile(p, []byte(root), 0o644)
+}
+
+func (u *UploadStore) forgetBatch(from, batch string) {
+	h := sha256.Sum256([]byte(from + "|" + batch))
+	os.Remove(filepath.Join(u.dir, ".partial", "batch-"+hex.EncodeToString(h[:])[:24]))
 }

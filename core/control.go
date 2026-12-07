@@ -22,6 +22,12 @@ type Job struct {
 	SpeedMBs float64   `json:"speed_mbs"`
 	Saved    string    `json:"saved,omitempty"` // path di device penerima
 	Started  time.Time `json:"started"`
+
+	// Kirim folder: satu job untuk seluruh isi.
+	Folder    bool   `json:"folder,omitempty"`
+	Files     int    `json:"files,omitempty"`
+	FilesDone int    `json:"files_done,omitempty"`
+	Current   string `json:"current,omitempty"` // file yang sedang dikirim (relatif)
 }
 
 type JobTable struct {

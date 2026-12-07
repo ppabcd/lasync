@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -179,46 +181,164 @@ func callT(timeout time.Duration, method, url string, body io.Reader, out any) (
 	return resp.StatusCode, nil
 }
 
+// sendFile: kirim satu file sebagai satu job.
 func (d *Daemon) sendFile(jobID string, peer Peer, path string) {
-	fail := func(err error) {
+	s := &sender{d: d, peer: peer}
+	res, err := d.upload(s, &uploadJob{jobID: jobID, start: time.Now()}, path, uploadOpts{})
+	if err != nil {
 		d.jobs.update(jobID, func(j *Job) { j.Status, j.Error = "failed", err.Error() })
 		log.Printf("❌ kirim %s ke %s gagal: %v", filepath.Base(path), peer.Name, err)
+		return
 	}
+	d.jobs.update(jobID, func(j *Job) { j.Status, j.Saved = "done", res.Saved })
+	log.Printf("✅ terkirim %s ke %s", filepath.Base(path), peer.Name)
+}
 
+type folderFile struct {
+	rel  string // relatif terhadap folder, pakai "/"
+	size int64
+}
+
+// listFolder: semua file biasa di dalam folder (symlink & file sistem dilewati).
+func listFolder(root string) ([]folderFile, int64, error) {
+	var out []folderFile
+	var total int64
+	err := filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
+		if err != nil {
+			if p == root {
+				return err
+			}
+			return nil // folder yang tidak bisa dibaca dilewati
+		}
+		if p != root && ignoredName(de.Name()) {
+			if de.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !de.Type().IsRegular() {
+			return nil
+		}
+		info, err := de.Info()
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		out = append(out, folderFile{filepath.ToSlash(rel), info.Size()})
+		total += info.Size()
+		return nil
+	})
+	return out, total, err
+}
+
+// sendFolder: kirim isi folder satu per satu dalam satu job; struktur subfolder ikut.
+func (d *Daemon) sendFolder(jobID string, peer Peer, root string, files []folderFile) {
+	s := &sender{d: d, peer: peer}
+	name := filepath.Base(root)
+	batch := randomID()
+	var total int64
+	for _, f := range files {
+		total += f.size
+	}
+	uj := &uploadJob{jobID: jobID, start: time.Now()}
+	var saved string
+	for i, f := range files {
+		dir := name
+		if k := strings.LastIndex(f.rel, "/"); k >= 0 {
+			dir += "/" + f.rel[:k]
+		}
+		d.jobs.update(jobID, func(j *Job) { j.Current, j.FilesDone = f.rel, i })
+		res, err := d.upload(s, uj, filepath.Join(root, filepath.FromSlash(f.rel)), uploadOpts{
+			Dir: dir, Batch: batch, BatchName: name, BatchTotal: len(files), BatchIndex: i, BatchSize: total,
+		})
+		if err != nil {
+			d.jobs.update(jobID, func(j *Job) {
+				j.Status, j.Error = "failed", fmt.Sprintf("%s: %v (%d dari %d file sudah terkirim)", f.rel, err, i, len(files))
+			})
+			log.Printf("❌ kirim folder %s ke %s gagal di %s: %v", name, peer.Name, f.rel, err)
+			return
+		}
+		uj.doneBefore += f.size
+		if res.Folder != "" {
+			saved = res.Folder // penerima memberi tahu folder akhirnya di file terakhir
+		}
+	}
+	d.jobs.update(jobID, func(j *Job) {
+		j.Status, j.FilesDone, j.Current, j.Saved, j.Sent = "done", len(files), "", saved, total
+	})
+	log.Printf("✅ terkirim folder %s (%d file, %s) ke %s", name, len(files), human(total), peer.Name)
+}
+
+// uploadJob: progres satu job yang bisa terdiri dari beberapa file.
+type uploadJob struct {
+	jobID      string
+	start      time.Time
+	doneBefore int64 // byte file-file sebelumnya yang sudah selesai
+	resumed    int64 // byte yang sudah ada di penerima sebelum mulai (tidak dihitung kecepatan)
+}
+
+// uploadOpts: info tambahan saat file bagian dari kiriman folder.
+type uploadOpts struct {
+	Dir        string `json:"dir,omitempty"`
+	Batch      string `json:"batch,omitempty"`
+	BatchName  string `json:"batch_name,omitempty"`
+	BatchTotal int    `json:"batch_total,omitempty"`
+	BatchIndex int    `json:"batch_index,omitempty"`
+	BatchSize  int64  `json:"batch_size,omitempty"`
+}
+
+// doneResult: jawaban penerima setelah file terverifikasi.
+type doneResult struct {
+	Saved  string `json:"saved"`
+	Folder string `json:"folder,omitempty"` // hanya di file terakhir kiriman folder
+}
+
+// upload: kirim satu file (resume, ganti jalur, verifikasi).
+func (d *Daemon) upload(s *sender, uj *uploadJob, path string, opt uploadOpts) (doneResult, error) {
+	var zero doneResult
+	peer := s.peer
+	jobID := uj.jobID
 	f, err := os.Open(path)
 	if err != nil {
-		fail(err)
-		return
+		return zero, err
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		fail(err)
-		return
+		return zero, err
 	}
 	if st.IsDir() {
-		fail(errors.New("kirim folder belum didukung"))
-		return
+		return zero, errors.New("bukan file")
 	}
 	size := st.Size()
 
-	d.jobs.update(jobID, func(j *Job) { j.Status, j.Size = "hashing", size })
+	d.jobs.update(jobID, func(j *Job) {
+		j.Status = "hashing"
+		if !j.Folder {
+			j.Size = size
+		}
+	})
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
-		fail(err)
-		return
+		return zero, err
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
 
-	s := &sender{d: d, peer: peer}
 	var (
 		uploadID     string
 		offset       int64 = -1 // -1: tanya posisi ke penerima dulu
 		lastProgress       = time.Now()
-		t0                 = time.Now()
-		firstOffset  int64
-		buf          = make([]byte, chunkSize)
+		buf                = make([]byte, chunkSize)
 	)
+	progress := func(off int64) {
+		sent := uj.doneBefore + off
+		el := time.Since(uj.start).Seconds()
+		speed := 0.0
+		if el > 0 {
+			speed = float64(sent-uj.resumed) / el / (1 << 20)
+		}
+		d.jobs.update(jobID, func(j *Job) { j.Sent, j.SpeedMBs = sent, max(0, speed) })
+	}
 
 	for {
 		if time.Since(lastProgress) > giveUpAfter {
@@ -226,13 +346,11 @@ func (d *Daemon) sendFile(jobID string, peer Peer, path string) {
 				if p, ok := d.peers.get(peer.ID); ok && p.Online {
 					// Pengumumannya sampai (UDP keluar dari sana jalan) tapi TCP masuk ke sana tidak:
 					// hampir selalu firewall di penerima.
-					fail(fmt.Errorf("%s terlihat tapi tidak bisa dihubungi (port %d). Biasanya firewall di %s: "+
-						"di Windows tekan \"Izinkan\" di Oper atau jalankan `lansync allow-firewall`", peer.Name, TransferPort, peer.Name))
-					return
+					return zero, fmt.Errorf("%s terlihat tapi tidak bisa dihubungi (port %d). Biasanya firewall di %s: "+
+						"di Windows tekan \"Izinkan\" di Oper atau jalankan `lansync allow-firewall`", peer.Name, TransferPort, peer.Name)
 				}
 			}
-			fail(fmt.Errorf("tidak ada kemajuan selama %v", giveUpAfter))
-			return
+			return zero, fmt.Errorf("tidak ada kemajuan selama %v", giveUpAfter)
 		}
 		base, err := s.base()
 		if err != nil {
@@ -246,22 +364,32 @@ func (d *Daemon) sendFile(jobID string, peer Peer, path string) {
 			var r struct {
 				ID     string `json:"id"`
 				Offset int64  `json:"offset"`
+				Dir    string `json:"dir"`
 			}
-			body, _ := json.Marshal(map[string]any{
-				"name": filepath.Base(path), "size": size, "sha256": sum, "from": d.me.Name,
-			})
-			if _, err := call("POST", base+"/v1/upload", bytes.NewReader(body), &r); err != nil || !validID(r.ID) {
+			req := map[string]any{"name": filepath.Base(path), "size": size, "sha256": sum, "from": d.me.Name}
+			if opt.Batch != "" {
+				req["dir"], req["batch"], req["batch_name"] = opt.Dir, opt.Batch, opt.BatchName
+				req["batch_total"], req["batch_index"], req["batch_size"] = opt.BatchTotal, opt.BatchIndex, opt.BatchSize
+			}
+			body, _ := json.Marshal(req)
+			if code, err := call("POST", base+"/v1/upload", bytes.NewReader(body), &r); err != nil || !validID(r.ID) {
+				if code == 400 {
+					return zero, err // ditolak (mis. nama tidak valid / penerima versi lama tanpa folder)
+				}
 				log.Printf("⚠️  mulai upload via %s gagal: %v", s.via, err)
 				s.dropPath()
 				time.Sleep(500 * time.Millisecond)
 				continue
 			}
+			if opt.Batch != "" && r.Dir == "" {
+				return zero, fmt.Errorf("%s belum mendukung kirim folder; perbarui Oper di sana", peer.Name)
+			}
 			if uploadID == "" {
-				firstOffset = r.Offset
-				t0 = time.Now()
+				uj.resumed += r.Offset
 			}
 			uploadID, offset = r.ID, r.Offset
-			d.jobs.update(jobID, func(j *Job) { j.Status, j.Sent = "sending", offset })
+			d.jobs.update(jobID, func(j *Job) { j.Status = "sending" })
+			progress(offset)
 		}
 
 		if offset >= size {
@@ -269,8 +397,7 @@ func (d *Daemon) sendFile(jobID string, peer Peer, path string) {
 		}
 		n, err := f.ReadAt(buf, offset)
 		if err != nil && err != io.EOF {
-			fail(err)
-			return
+			return zero, err
 		}
 		var r struct {
 			Offset int64 `json:"offset"`
@@ -286,8 +413,7 @@ func (d *Daemon) sendFile(jobID string, peer Peer, path string) {
 			lastProgress = time.Now()
 		}
 		offset = r.Offset
-		speed := float64(offset-firstOffset) / time.Since(t0).Seconds() / (1 << 20)
-		d.jobs.update(jobID, func(j *Job) { j.Sent, j.SpeedMBs = offset, speed })
+		progress(offset)
 	}
 
 	d.jobs.update(jobID, func(j *Job) { j.Status = "verifying" })
@@ -295,18 +421,13 @@ func (d *Daemon) sendFile(jobID string, peer Peer, path string) {
 	verifyDeadline := time.Now().Add(max(2*time.Minute, 3*doneTimeout(size)))
 	for {
 		if base, err := s.base(); err == nil {
-			var r struct {
-				Saved string `json:"saved"`
-			}
+			var r doneResult
 			code, err := callT(doneTimeout(size), "POST", base+"/v1/upload/"+uploadID+"/done", nil, &r)
 			switch {
 			case err == nil && code == 200:
-				d.jobs.update(jobID, func(j *Job) { j.Status, j.Saved = "done", r.Saved })
-				log.Printf("✅ terkirim %s ke %s (%s)", filepath.Base(path), peer.Name, human(size))
-				return
+				return r, nil
 			case err != nil && code != 0:
-				fail(err) // mis. hash tidak cocok
-				return
+				return zero, err // mis. hash tidak cocok
 			}
 			if err != nil {
 				log.Printf("⚠️  verifikasi via %s belum berhasil: %v — coba lagi", s.via, err)
@@ -314,8 +435,7 @@ func (d *Daemon) sendFile(jobID string, peer Peer, path string) {
 			s.dropPath()
 		}
 		if time.Now().After(verifyDeadline) {
-			fail(errors.New("penerima tidak bisa dihubungi untuk verifikasi"))
-			return
+			return zero, errors.New("penerima tidak bisa dihubungi untuk verifikasi")
 		}
 		time.Sleep(time.Second)
 	}

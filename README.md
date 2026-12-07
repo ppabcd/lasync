@@ -9,10 +9,10 @@ tanpa mengatur jaringan. Jalur tercepat dipilih otomatis, pindah sendiri kalau p
 - **app/windows/**: WPF (Fluent) → `powershell -ExecutionPolicy Bypass -File app\windows\build.ps1 [-Install]`
 - **deploy/linux/**: systemd unit + installer; `./build-cli.sh` membuat binary semua OS di `bin/cli/`
 
-Fitur: kirim file manual, folder sync dua arah (undangan + kunci per folder, konflik disimpan
+Fitur: kirim file & folder manual, folder sync dua arah (undangan + kunci per folder, konflik disimpan
 dua-duanya, hapus → `.oper/trash`), speed test per jalur, diagnosa link kabel
 (EEE / hemat daya Realtek di Windows), izin Windows Firewall.
 
 Tes: `go test ./core` (pakai `-race` juga bisa).
 
-Batasan: lalu lintas belum dienkripsi (HTTP biasa di LAN); kirim manual belum mendukung folder.
+Batasan: lalu lintas belum dienkripsi (HTTP biasa di LAN).

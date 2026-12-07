@@ -104,7 +104,7 @@ public partial class MainWindow : Window
             rows.Add(new TransferRow
             {
                 Title = j.Name,
-                Detail = $"ke {j.Peer} · {Fmt.Size(j.Size)}",
+                Detail = j.Folder ? $"folder ke {j.Peer} · {j.Files} file, {Fmt.Size(j.Size)}" : $"ke {j.Peer} · {Fmt.Size(j.Size)}",
                 Percent = finished ? 100 : pct,
                 Indeterminate = j.Status is "queued" or "hashing" or "waiting",
                 Failed = j.Status == "failed",
@@ -116,6 +116,7 @@ public partial class MainWindow : Window
                     "queued" or "hashing" => "Menyiapkan…",
                     "waiting" => "Menunggu jalur…",
                     "verifying" => "Memeriksa…",
+                    _ when j.Folder => $"{pct:0}% · {j.FilesDone}/{j.Files} file · {j.SpeedMbs:0} MB/s · {Fmt.Via(j.Via)}",
                     _ => $"{pct:0}% · {j.SpeedMbs:0} MB/s · {Fmt.Via(j.Via)}",
                 },
             });
@@ -260,9 +261,8 @@ public partial class MainWindow : Window
 
     private async Task SendFilesAsync(string peerId, IReadOnlyCollection<string> paths)
     {
-        var files = paths.Where(File.Exists).ToList();
+        var files = paths.Where(p => File.Exists(p) || Directory.Exists(p)).ToList();
         var errors = new List<string>();
-        if (files.Count < paths.Count) errors.Add("Folder belum didukung, dilewati.");
         foreach (var f in files)
         {
             try
@@ -339,6 +339,14 @@ public partial class MainWindow : Window
         if (sender is not Button { Tag: string id } b) return;
         var report = (_state?.Speed ?? []).FirstOrDefault(x => x.PeerId == id);
         var menu = new ContextMenu { PlacementTarget = b, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var folder = new MenuItem { Header = "Kirim folder…" };
+        folder.Click += async (_, _) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Pilih folder untuk dikirim", Multiselect = true };
+            if (dlg.ShowDialog(this) == true) await SendFilesAsync(id, dlg.FolderNames);
+        };
+        menu.Items.Add(folder);
+        menu.Items.Add(new Separator());
         var test = new MenuItem { Header = "Tes kecepatan (kabel & WiFi)", IsEnabled = report?.Running != true };
         test.Click += async (_, _) => await RunAsync(() => Api.SpeedTestAsync(id), null);
         menu.Items.Add(test);

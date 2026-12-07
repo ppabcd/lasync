@@ -28,7 +28,7 @@ Daemon:
 Perintah (daemon harus jalan):
   lansync status                  ringkasan: device ini, perangkat, folder sync
   lansync peers                   daftar perangkat yang ketemu
-  lansync send <device> <file>... kirim file (ditunggu sampai selesai)
+  lansync send <device> <path>... kirim file atau folder (ditunggu sampai selesai)
   lansync speedtest <device> [-t DETIK]
                                   ukur ping, download, upload tiap jalur (kabel, WiFi)
   lansync folders                 daftar folder sync
@@ -68,7 +68,7 @@ func main() {
 	case "peers":
 		err = cmdPeers()
 	case "send":
-		need(2, -1, "send <device> <file>...")
+		need(2, -1, "send <device> <file|folder>...")
 		err = cmdSend(args[0], args[1:])
 	case "speedtest":
 		err = cmdSpeedTest(args)

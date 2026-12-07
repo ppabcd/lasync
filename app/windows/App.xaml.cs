@@ -74,7 +74,10 @@ public partial class App : Application
     public void NotifyReceived(ReceivedFile f)
     {
         _balloonPath = f.Path;
-        _tray?.ShowBalloonTip(4000, "File diterima", $"{f.Name} dari {f.From} ({Fmt.Size(f.Size)})", Forms.ToolTipIcon.None);
+        var text = f.Folder
+            ? $"Folder {f.Name} dari {f.From} ({f.Files} file, {Fmt.Size(f.Size)})"
+            : $"{f.Name} dari {f.From} ({Fmt.Size(f.Size)})";
+        _tray?.ShowBalloonTip(4000, f.Folder ? "Folder diterima" : "File diterima", text, Forms.ToolTipIcon.None);
     }
 
     public void NotifyInvite(Invite inv)

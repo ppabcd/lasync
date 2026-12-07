@@ -57,6 +57,10 @@ public sealed class Job
     public double SpeedMbs { get; set; }
     public string? Saved { get; set; }
     public DateTimeOffset Started { get; set; }
+    public bool Folder { get; set; }
+    public int Files { get; set; }
+    public int FilesDone { get; set; }
+    public string? Current { get; set; }
 }
 
 public sealed class Incoming
@@ -76,9 +80,13 @@ public sealed class ReceivedFile
     public string Path { get; set; } = "";
     public long Size { get; set; }
     public DateTimeOffset At { get; set; }
+    public bool Folder { get; set; }
+    public int Files { get; set; }
 
     public string Key => Path + "|" + At.ToUnixTimeMilliseconds();
-    public string Detail => $"dari {From} · {Fmt.Size(Size)} · {At.LocalDateTime:HH:mm}";
+    public string Detail => Folder
+        ? $"folder dari {From} · {Files} file, {Fmt.Size(Size)} · {At.LocalDateTime:HH:mm}"
+        : $"dari {From} · {Fmt.Size(Size)} · {At.LocalDateTime:HH:mm}";
 }
 
 public sealed class DaemonState

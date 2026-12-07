@@ -169,15 +169,26 @@ func (d *Daemon) Send(peerQuery, file string) (Job, error) {
 	if !filepath.IsAbs(file) {
 		return Job{}, errors.New("path file harus absolut")
 	}
+	file = filepath.Clean(file)
 	st, err := os.Stat(file)
 	if err != nil {
 		return Job{}, err
 	}
-	if st.IsDir() {
-		return Job{}, errors.New("kirim folder belum didukung")
-	}
 	j := Job{ID: randomID(), File: file, Name: filepath.Base(file), Peer: peer.Name, PeerID: peer.ID,
 		Size: st.Size(), Status: "queued", Started: time.Now()}
+	if st.IsDir() {
+		files, total, err := listFolder(file)
+		if err != nil {
+			return Job{}, err
+		}
+		if len(files) == 0 {
+			return Job{}, errors.New("folder kosong")
+		}
+		j.Folder, j.Files, j.Size = true, len(files), total
+		d.jobs.add(j)
+		go d.sendFolder(j.ID, peer, file, files)
+		return j, nil
+	}
 	d.jobs.add(j)
 	go d.sendFile(j.ID, peer, file)
 	return j, nil

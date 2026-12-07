@@ -33,6 +33,12 @@ struct Job: Codable, Identifiable, Equatable {
     var speedMbs: Double
     var saved: String?
     var started: Date
+    var folder: Bool?
+    var files: Int?
+    var filesDone: Int?
+    var current: String?
+
+    var isFolder: Bool { folder == true }
 
     var fraction: Double { size > 0 ? min(1, Double(sent) / Double(size)) : 1 }
 }
@@ -54,6 +60,8 @@ struct Received: Codable, Identifiable, Equatable {
     var path: String
     var size: Int64
     var at: Date
+    var folder: Bool?
+    var files: Int?
 
     var id: String { path + "|" + String(at.timeIntervalSince1970) }
 }

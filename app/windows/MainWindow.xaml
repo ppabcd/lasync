@@ -154,7 +154,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock x:Name="DropHint" Text="Seret file ke perangkat untuk mengirim." Margin="0,4,0,0"
+                <TextBlock x:Name="DropHint" Text="Seret file atau folder ke perangkat untuk mengirim." Margin="0,4,0,0"
                            Visibility="Collapsed" Style="{StaticResource Secondary}" />
 
                 <DockPanel Margin="0,20,0,8">
