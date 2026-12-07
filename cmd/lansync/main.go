@@ -40,8 +40,9 @@ Perintah (daemon harus jalan):
 
 Jaringan:
   lansync links                   diagnosa interface (kecepatan kabel, hemat daya)
-  lansync fix-eee                 (Windows) matikan EEE/Green/Power Saving
-  lansync restore-eee             (Windows) kembalikan pengaturan adapter
+  lansync power-saving on|off     (Windows) nyalakan/matikan EEE, Green Ethernet, Power Saving
+                                  di adapter kabel (minta izin Administrator)
+  lansync fix-eee | restore-eee   sama dengan power-saving off | on
   lansync allow-firewall          (Windows) izinkan lansync di firewall (jaringan lokal saja)
 `
 
@@ -94,6 +95,16 @@ func main() {
 		err = cmdUnsync(args[0])
 	case "links":
 		err = cmdLinks()
+	case "power-saving":
+		need(1, 1, "power-saving on|off")
+		switch args[0] {
+		case "on":
+			err = core.RestorePowerSaving(os.Stdout)
+		case "off":
+			err = core.FixPowerSaving(os.Stdout)
+		default:
+			err = fmt.Errorf("pakai: lansync power-saving on|off")
+		}
 	case "fix-eee":
 		err = core.FixPowerSaving(os.Stdout)
 	case "restore-eee":

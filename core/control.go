@@ -226,6 +226,28 @@ func (d *Daemon) ControlHandler() http.Handler {
 		}
 		writeJSON(w, 200, map[string]string{"output": out.String()})
 	})
+	// Saklar hemat daya kabel (EEE / Green Ethernet / Power Saving) di Windows.
+	mux.HandleFunc("POST /api/power-saving", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Enabled bool `json:"enabled"`
+		}
+		if json.NewDecoder(r.Body).Decode(&req) != nil {
+			writeErr(w, 400, "json tidak valid")
+			return
+		}
+		var out bytes.Buffer
+		var err error
+		if req.Enabled {
+			err = RestorePowerSaving(&out)
+		} else {
+			err = FixPowerSaving(&out)
+		}
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, 200, map[string]string{"output": out.String()})
+	})
 	mux.HandleFunc("POST /api/fix-eee", func(w http.ResponseWriter, r *http.Request) {
 		var out bytes.Buffer
 		err := FixPowerSaving(&out)

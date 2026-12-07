@@ -224,6 +224,7 @@ public sealed class PowerSetting
 public sealed class LinkInfo
 {
     public string Iface { get; set; } = "";
+    public string? Desc { get; set; }
     public List<string>? Ipv4 { get; set; }
     public bool Wired { get; set; }
     public long SpeedMbps { get; set; }

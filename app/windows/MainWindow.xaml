@@ -244,6 +244,28 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <StackPanel x:Name="PowerSection" Visibility="Collapsed">
+                    <TextBlock Text="Kabel LAN" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE839;" FontFamily="{StaticResource Icons}" FontSize="22"
+                                       VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock x:Name="PowerTitle" Text="Hemat daya kabel" FontWeight="SemiBold" />
+                                <TextBlock x:Name="PowerAdapter" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="PowerDetail" Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Button x:Name="PowerButton" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0"
+                                    Click="PowerToggle_Click" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
                 <TextBlock Text="Diterima" Style="{StaticResource SectionTitle}" />
                 <TextBlock x:Name="ReceivedEmpty" Text="File yang diterima akan muncul di sini."
                            Style="{StaticResource Secondary}" FontSize="14" />

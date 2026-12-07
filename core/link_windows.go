@@ -169,30 +169,54 @@ func FixPowerSaving(w io.Writer) error {
 	return nil
 }
 
+// RestorePowerSaving: nyalakan lagi fitur hemat daya di adapter kabel.
+// Pakai nilai asli dari backup kalau ada; kalau tidak (mis. dulu dimatikan di luar
+// Oper), pakai 1 = nilai bawaan driver Realtek/Intel untuk *EEE, Green, PowerSaving.
 func RestorePowerSaving(w io.Writer) error {
 	backup := loadBackup()
-	if len(backup) == 0 {
-		return fmt.Errorf("tidak ada backup di %s", backupPath())
+	links, err := Links()
+	if err != nil {
+		return err
 	}
 	var script strings.Builder
 	var adapters []string
-	for _, b := range backup {
-		fmt.Fprintf(w, "kembalikan %s di %s → %s\n", b.Keyword, b.Adapter, b.Raw)
+	add := func(adapter, keyword, raw string) {
+		fmt.Fprintf(w, "nyalakan %s di %s → %s\n", keyword, adapter, raw)
 		fmt.Fprintf(&script, "Set-NetAdapterAdvancedProperty -Name %s -RegistryKeyword %s -RegistryValue %s -NoRestart\n",
-			psQuote(b.Adapter), psQuote(b.Keyword), psQuote(b.Raw))
-		if !slices.Contains(adapters, b.Adapter) {
-			adapters = append(adapters, b.Adapter)
+			psQuote(adapter), psQuote(keyword), psQuote(raw))
+		if !slices.Contains(adapters, adapter) {
+			adapters = append(adapters, adapter)
 		}
+	}
+	for _, l := range links {
+		if !l.Wired {
+			continue
+		}
+		for _, p := range l.PowerSave {
+			if p.Enabled {
+				continue
+			}
+			raw := "1"
+			if i := slices.IndexFunc(backup, func(b backupEntry) bool { return b.Adapter == l.Iface && b.Keyword == p.Keyword }); i >= 0 {
+				raw = backup[i].Raw
+			}
+			add(l.Iface, p.Keyword, raw)
+		}
+	}
+	if len(adapters) == 0 {
+		fmt.Fprintln(w, "fitur hemat daya di adapter kabel sudah menyala (atau tidak ada adapter kabel)")
+		return nil
 	}
 	for _, a := range adapters {
 		fmt.Fprintf(&script, "Restart-NetAdapter -Name %s\n", psQuote(a))
 	}
-	fmt.Fprintln(w, "minta izin Administrator (dialog UAC)...")
+	fmt.Fprintln(w, "minta izin Administrator (dialog UAC)... adapter akan reset ~5 detik")
 	if err := runElevated(script.String()); err != nil {
 		return err
 	}
 	os.Remove(backupPath())
-	fmt.Fprintln(w, "selesai, pengaturan adapter dikembalikan")
+	time.Sleep(8 * time.Second)
+	fmt.Fprintln(w, "selesai, hemat daya kabel menyala lagi")
 	return nil
 }
 

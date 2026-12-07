@@ -84,6 +84,10 @@ public static class Api
     public static Task FixFirewallAsync() =>
         SendAsync(HttpMethod.Post, "api/fix-firewall", new { }, TimeSpan.FromMinutes(3));
 
+    /// Nyalakan/matikan EEE, Green Ethernet, Power Saving di adapter kabel (dialog UAC).
+    public static Task SetPowerSavingAsync(bool enabled) =>
+        SendAsync(HttpMethod.Post, "api/power-saving", new { enabled }, TimeSpan.FromMinutes(3));
+
     /// Matikan fitur hemat daya adapter kabel. Core memunculkan dialog UAC; user butuh waktu.
     public static Task FixPowerSavingAsync() =>
         SendAsync(HttpMethod.Post, "api/fix-eee", new { }, TimeSpan.FromMinutes(3));

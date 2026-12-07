@@ -199,6 +199,8 @@ public partial class MainWindow : Window
         LinkText.Text = string.Join("   ", links.Select(l =>
             (l.Wired ? "Kabel" : "WiFi") + (l.SpeedText.Length > 0 ? " " + l.SpeedText : "")));
 
+        RenderPowerSaving(links);
+
         var hint = links.FirstOrDefault(l => !string.IsNullOrEmpty(l.Hint));
         if (hint == null)
         {
@@ -208,6 +210,50 @@ public partial class MainWindow : Window
         HintText.Text = Regex.Replace(hint.Hint!, @" → jalankan.*$", "");
         FixButton.Visibility = hint.CanFix ? Visibility.Visible : Visibility.Collapsed;
         HintBar.Visibility = Visibility.Visible;
+    }
+
+    private bool _powerOn;
+
+    // Kartu "Hemat daya kabel": status EEE / Green Ethernet / Power Saving adapter kabel + saklar.
+    private void RenderPowerSaving(List<LinkInfo> links)
+    {
+        var l = links.FirstOrDefault(x => x.Wired && x.PowerSave?.Count > 0);
+        if (l == null)
+        {
+            PowerSection.Visibility = Visibility.Collapsed;
+            return;
+        }
+        PowerSection.Visibility = Visibility.Visible;
+        var on = l.PowerSave!.Where(p => p.Enabled).Select(p => p.Name).ToList();
+        _powerOn = on.Count > 0;
+        PowerAdapter.Text = (string.IsNullOrEmpty(l.Desc) ? l.Iface : $"{l.Iface} · {l.Desc}")
+            + (l.SpeedText.Length > 0 ? $" · {l.SpeedText}" : "");
+        PowerTitle.Text = _powerOn ? "Hemat daya kabel: nyala" : "Hemat daya kabel: mati";
+        PowerDetail.Text = _powerOn
+            ? $"{string.Join(", ", on)} aktif. Bisa membuat kabel turun ke 100 Mbps atau putus-sambung."
+            : $"{string.Join(", ", l.PowerSave!.Select(p => p.Name))} dimatikan. Kabel stabil di kecepatan penuh.";
+        PowerButton.Content = _powerOn ? "Matikan" : "Nyalakan";
+        PowerButton.ToolTip = "Perlu izin Administrator. Adapter kabel reset sekitar 5 detik.";
+    }
+
+    private async void PowerToggle_Click(object sender, RoutedEventArgs e)
+    {
+        PowerButton.IsEnabled = false;
+        ShowStatus("Minta izin Administrator… adapter kabel akan reset sebentar.");
+        try
+        {
+            await Api.SetPowerSavingAsync(!_powerOn);
+            ShowStatus(_powerOn ? "Hemat daya kabel dimatikan." : "Hemat daya kabel dinyalakan.");
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(ex.Message);
+        }
+        finally
+        {
+            PowerButton.IsEnabled = true;
+        }
+        await RefreshLinksAsync();
     }
 
     private async Task RefreshFirewallAsync()
