@@ -201,7 +201,15 @@ type folderFile struct {
 
 // listFolder: semua file biasa di dalam folder (symlink & file sistem dilewati).
 func listFolder(root string) ([]folderFile, int64, error) {
+	files, _, total, err := listFolderDirs(root)
+	return files, total, err
+}
+
+// listFolderDirs: seperti listFolder, plus subfolder yang tidak berisi file sama sekali
+// (supaya struktur folder kosong ikut dibuat di penerima).
+func listFolderDirs(root string) ([]folderFile, []string, int64, error) {
 	var out []folderFile
+	var dirs []string
 	var total int64
 	err := filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
 		if err != nil {
@@ -213,6 +221,13 @@ func listFolder(root string) ([]folderFile, int64, error) {
 		if p != root && ignoredName(de.Name()) {
 			if de.IsDir() {
 				return fs.SkipDir
+			}
+			return nil
+		}
+		if de.IsDir() {
+			if p != root {
+				rel, _ := filepath.Rel(root, p)
+				dirs = append(dirs, filepath.ToSlash(rel))
 			}
 			return nil
 		}
@@ -228,8 +243,21 @@ func listFolder(root string) ([]folderFile, int64, error) {
 		total += info.Size()
 		return nil
 	})
-	return out, total, err
+	var empty []string
+	for _, d := range dirs {
+		used := slices.ContainsFunc(out, func(f folderFile) bool { return strings.HasPrefix(f.rel, d+"/") }) ||
+			slices.ContainsFunc(dirs, func(o string) bool { return strings.HasPrefix(o, d+"/") })
+		if !used {
+			empty = append(empty, d)
+		}
+	}
+	if len(empty) > maxEmptyDirs {
+		empty = empty[:maxEmptyDirs]
+	}
+	return out, empty, total, err
 }
+
+const maxEmptyDirs = 2000
 
 // sendFolder: kirim isi folder satu per satu dalam satu job; struktur subfolder ikut.
 func (d *Daemon) sendFolder(jobID string, peer Peer, root string, files []folderFile) {
@@ -241,6 +269,7 @@ func (d *Daemon) sendFolder(jobID string, peer Peer, root string, files []folder
 		total += f.size
 	}
 	uj := &uploadJob{jobID: jobID, start: time.Now()}
+	_, emptyDirs, _, _ := listFolderDirs(root)
 	var saved string
 	for i, f := range files {
 		dir := name
@@ -248,9 +277,13 @@ func (d *Daemon) sendFolder(jobID string, peer Peer, root string, files []folder
 			dir += "/" + f.rel[:k]
 		}
 		d.jobs.update(jobID, func(j *Job) { j.Current, j.FilesDone = f.rel, i })
-		res, err := d.upload(s, uj, filepath.Join(root, filepath.FromSlash(f.rel)), uploadOpts{
+		opt := uploadOpts{
 			Dir: dir, Batch: batch, BatchName: name, BatchTotal: len(files), BatchIndex: i, BatchSize: total,
-		})
+		}
+		if i == len(files)-1 {
+			opt.EmptyDirs = emptyDirs
+		}
+		res, err := d.upload(s, uj, filepath.Join(root, filepath.FromSlash(f.rel)), opt)
 		if err != nil {
 			d.jobs.update(jobID, func(j *Job) {
 				j.Status, j.Error = "failed", fmt.Sprintf("%s: %v (%d dari %d file sudah terkirim)", f.rel, err, i, len(files))
@@ -279,12 +312,13 @@ type uploadJob struct {
 
 // uploadOpts: info tambahan saat file bagian dari kiriman folder.
 type uploadOpts struct {
-	Dir        string `json:"dir,omitempty"`
-	Batch      string `json:"batch,omitempty"`
-	BatchName  string `json:"batch_name,omitempty"`
-	BatchTotal int    `json:"batch_total,omitempty"`
-	BatchIndex int    `json:"batch_index,omitempty"`
-	BatchSize  int64  `json:"batch_size,omitempty"`
+	Dir        string   `json:"dir,omitempty"`
+	Batch      string   `json:"batch,omitempty"`
+	BatchName  string   `json:"batch_name,omitempty"`
+	BatchTotal int      `json:"batch_total,omitempty"`
+	BatchIndex int      `json:"batch_index,omitempty"`
+	BatchSize  int64    `json:"batch_size,omitempty"`
+	EmptyDirs  []string `json:"empty_dirs,omitempty"` // hanya di file terakhir
 }
 
 // doneResult: jawaban penerima setelah file terverifikasi.
@@ -370,6 +404,9 @@ func (d *Daemon) upload(s *sender, uj *uploadJob, path string, opt uploadOpts) (
 			if opt.Batch != "" {
 				req["dir"], req["batch"], req["batch_name"] = opt.Dir, opt.Batch, opt.BatchName
 				req["batch_total"], req["batch_index"], req["batch_size"] = opt.BatchTotal, opt.BatchIndex, opt.BatchSize
+				if len(opt.EmptyDirs) > 0 {
+					req["empty_dirs"] = opt.EmptyDirs
+				}
 			}
 			body, _ := json.Marshal(req)
 			if code, err := call("POST", base+"/v1/upload", bytes.NewReader(body), &r); err != nil || !validID(r.ID) {

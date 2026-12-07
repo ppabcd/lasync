@@ -43,6 +43,9 @@
         <!-- Bawah: folder diterima + status jalur lokal -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
             <Button Content="Buka folder diterima" Click="OpenFolder_Click" DockPanel.Dock="Left" />
+            <CheckBox x:Name="AutostartBox" Content="Jalankan saat Windows mulai" DockPanel.Dock="Left"
+                      Margin="16,0,0,0" VerticalAlignment="Center"
+                      Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
             <TextBlock x:Name="LinkText" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Secondary}" />
         </DockPanel>
         <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"

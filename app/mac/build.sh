@@ -22,7 +22,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Oper"
 cp "$ROOT/bin/.lansync-universal" "$APP/Contents/Resources/lansync"
 cp Info.plist "$APP/Contents/Info.plist"
-[ -f AppIcon.icns ] && cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp "$ROOT/assets/Oper.icns" "$APP/Contents/Resources/AppIcon.icns"
 rm -f "$ROOT"/bin/.lansync-*
 
 echo "• codesign (ad-hoc)"

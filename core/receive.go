@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -28,11 +29,12 @@ type uploadMeta struct {
 
 	// Bagian dari kiriman folder: Dir = folder tujuan relatif (sudah termasuk nama
 	// folder akar yang sudah dibuat unik), Last = file terakhir dari kiriman itu.
-	Dir        string `json:"dir,omitempty"`
-	Batch      string `json:"batch,omitempty"`
-	Last       bool   `json:"last,omitempty"`
-	BatchFiles int    `json:"batch_files,omitempty"`
-	BatchSize  int64  `json:"batch_size,omitempty"`
+	Dir        string   `json:"dir,omitempty"`
+	Batch      string   `json:"batch,omitempty"`
+	Last       bool     `json:"last,omitempty"`
+	BatchFiles int      `json:"batch_files,omitempty"`
+	BatchSize  int64    `json:"batch_size,omitempty"`
+	EmptyDirs  []string `json:"empty_dirs,omitempty"` // relatif ke u.dir, sudah dibersihkan
 
 	mu sync.Mutex
 }
@@ -166,14 +168,15 @@ func (d *Daemon) handleStart(w http.ResponseWriter, r *http.Request) {
 		SHA256 string `json:"sha256"`
 		From   string `json:"from"`
 
-		Dir        string `json:"dir"`
-		Batch      string `json:"batch"`
-		BatchName  string `json:"batch_name"`
-		BatchTotal int    `json:"batch_total"`
-		BatchIndex int    `json:"batch_index"`
-		BatchSize  int64  `json:"batch_size"`
+		Dir        string   `json:"dir"`
+		Batch      string   `json:"batch"`
+		BatchName  string   `json:"batch_name"`
+		BatchTotal int      `json:"batch_total"`
+		BatchIndex int      `json:"batch_index"`
+		BatchSize  int64    `json:"batch_size"`
+		EmptyDirs  []string `json:"empty_dirs"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&req); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
 		writeErr(w, 400, "json tidak valid")
 		return
 	}
@@ -184,6 +187,7 @@ func (d *Daemon) handleStart(w http.ResponseWriter, r *http.Request) {
 	}
 	u := d.uploads
 	var dir string
+	var emptyDirs []string
 	if req.Batch != "" {
 		if !validHex(req.Batch, 16, 64) || req.BatchTotal <= 0 || req.BatchIndex < 0 || req.BatchIndex >= req.BatchTotal {
 			writeErr(w, 400, "kiriman folder tidak valid")
@@ -203,6 +207,11 @@ func (d *Daemon) handleStart(w http.ResponseWriter, r *http.Request) {
 		if i := strings.Index(rel, "/"); i >= 0 {
 			dir += rel[i:]
 		}
+		for _, e := range req.EmptyDirs[:min(len(req.EmptyDirs), 2000)] {
+			if c, ok := cleanRelDir(e); ok {
+				emptyDirs = append(emptyDirs, root+"/"+c)
+			}
+		}
 	}
 	h := sha256.Sum256([]byte(req.SHA256 + "|" + name + "|" + req.From + "|" + req.Batch + "|" + dir))
 	id := hex.EncodeToString(h[:])[:24]
@@ -211,7 +220,7 @@ func (d *Daemon) handleStart(w http.ResponseWriter, r *http.Request) {
 	if m == nil {
 		m = &uploadMeta{ID: id, Name: name, Size: req.Size, SHA256: strings.ToLower(req.SHA256), From: req.From,
 			Dir: dir, Batch: req.Batch, Last: req.Batch != "" && req.BatchIndex == req.BatchTotal-1,
-			BatchFiles: req.BatchTotal, BatchSize: req.BatchSize}
+			BatchFiles: req.BatchTotal, BatchSize: req.BatchSize, EmptyDirs: emptyDirs}
 		b, _ := json.Marshal(m)
 		if err := os.WriteFile(u.metaPath(id), b, 0o644); err != nil {
 			writeErr(w, 500, err.Error())
@@ -359,6 +368,12 @@ func (d *Daemon) handleDone(w http.ResponseWriter, r *http.Request) {
 	case m.Batch == "":
 		u.addHist(Received{Name: filepath.Base(final), From: m.From, Path: final, Size: m.Size, At: time.Now()})
 	case m.Last:
+		for _, e := range m.EmptyDirs {
+			p := filepath.Join(u.dir, filepath.FromSlash(e))
+			if insideRoot(u.dir, filepath.Join(p, "x")) == nil {
+				os.MkdirAll(p, 0o755)
+			}
+		}
 		// satu entri (dan satu notifikasi) untuk seluruh folder
 		root := strings.SplitN(m.Dir, "/", 2)[0]
 		rootPath := filepath.Join(u.dir, root)
@@ -378,7 +393,8 @@ func (d *Daemon) handleDone(w http.ResponseWriter, r *http.Request) {
 
 // safeName: ambil nama file saja dan buang karakter yang dilarang Windows.
 func safeName(name string) string {
-	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	// path.Base, bukan filepath.Base: di Windows "a:b" dianggap drive "a:" + "b".
+	name = path.Base(strings.ReplaceAll(name, "\\", "/"))
 	name = strings.Map(func(r rune) rune {
 		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) {
 			return '_'

@@ -32,12 +32,17 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SyncAutostart();
         _statusClear.Tick += (_, _) => { StatusText.Visibility = Visibility.Collapsed; _statusClear.Stop(); };
         Loaded += async (_, _) => await StartAsync();
     }
 
+    private bool _started;
+
     private async Task StartAsync()
     {
+        if (_started) return; // dipanggil dari Loaded atau StartHidden, cukup sekali
+        _started = true;
         try
         {
             await OperApp.Daemon.StartAsync();
@@ -243,7 +248,19 @@ public partial class MainWindow : Window
         try
         {
             await Api.SetPowerSavingAsync(!_powerOn);
-            ShowStatus(_powerOn ? "Hemat daya kabel dimatikan." : "Hemat daya kabel dinyalakan.");
+            ShowStatus((_powerOn ? "Hemat daya kabel dimatikan." : "Hemat daya kabel dinyalakan.")
+                + " Menunggu kabel tersambung lagi…");
+            // Adapter di-reset; jalur kabel ke perangkat lain baru muncul lagi ±10–20 detik kemudian.
+            for (var i = 0; i < 15; i++)
+            {
+                await Task.Delay(2000);
+                await PollAsync();
+                if ((_state?.Peers ?? []).Any(p => p.Online && p.HasCable))
+                {
+                    ShowStatus("Kabel tersambung lagi.");
+                    break;
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -536,6 +553,32 @@ public partial class MainWindow : Window
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e) => OpenReceivedFolder();
+
+    private bool _syncingAutostart;
+
+    public void SyncAutostart()
+    {
+        _syncingAutostart = true;
+        AutostartBox.IsChecked = App.StartWithWindows;
+        _syncingAutostart = false;
+    }
+
+    private void Autostart_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_syncingAutostart) return;
+        try
+        {
+            App.StartWithWindows = AutostartBox.IsChecked == true;
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(ex.Message);
+        }
+        SyncAutostart();
+    }
+
+    // Mulai tersembunyi di tray: jendela tidak ditampilkan, core tetap dijalankan dan dipoll.
+    public void StartHidden() => _ = StartAsync();
 
     public void OpenReceivedFolder()
     {

@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -27,9 +28,17 @@ func TestSendFolderKeepsStructure(t *testing.T) {
 		".DS_Store":       "abaikan",
 		"sub/Thumbs.db":   "abaikan",
 	}
+	if runtime.GOOS == "windows" {
+		// ":" di Windows = alternate data stream; file seperti ini tidak bisa dibuat di sana
+		delete(files, "nama:aneh?.txt")
+		files["nama aneh.txt"] = "karakter terlarang di Windows"
+	}
 	for rel, c := range files {
 		write(t, src, rel, c)
 	}
+
+	os.MkdirAll(filepath.Join(src, "kosong", "lebih dalam"), 0o755)
+	os.MkdirAll(filepath.Join(src, "sub", "kosong juga"), 0o755)
 
 	// folder dengan nama sama sudah ada di penerima -> harus jadi "Foto Liburan (1)"
 	os.MkdirAll(filepath.Join(recv.RecvDir(), "Foto Liburan"), 0o755)
@@ -49,6 +58,11 @@ func TestSendFolderKeepsStructure(t *testing.T) {
 		want := filepath.Join(recv.RecvDir(), "Foto Liburan ("+string(rune('1'+round))+")")
 		if j.Saved != want {
 			t.Fatalf("saved = %q, mau %q", j.Saved, want)
+		}
+		for _, d := range []string{"kosong/lebih dalam", "sub/kosong juga"} {
+			if st, err := os.Stat(filepath.Join(want, filepath.FromSlash(d))); err != nil || !st.IsDir() {
+				t.Errorf("folder kosong %s tidak dibuat", d)
+			}
 		}
 		for rel, c := range files {
 			if strings.Contains(rel, ".DS_Store") || strings.Contains(rel, "Thumbs") {

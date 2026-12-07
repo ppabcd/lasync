@@ -39,6 +39,9 @@ struct ContentView: View {
 
             Divider().padding(.horizontal, 14)
             VStack(spacing: 0) {
+                MenuRow(title: "Buka saat Login", checked: store.launchAtLogin) {
+                    store.setLaunchAtLogin(!store.launchAtLogin)
+                }
                 MenuRow(title: "Buka Folder Diterima") { store.openReceivedFolder() }
                 MenuRow(title: "Keluar Oper") { NSApp.terminate(nil) }
             }
@@ -493,12 +496,17 @@ private struct RowIcon: View {
 
 private struct MenuRow: View {
     let title: String
+    var checked: Bool? = nil
     let action: () -> Void
     @State private var hover = false
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack {
+                Text(title)
+                Spacer()
+                if checked == true { Image(systemName: "checkmark").font(.caption.weight(.semibold)) }
+            }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: 5).fill(hover ? Color.primary.opacity(0.08) : .clear))

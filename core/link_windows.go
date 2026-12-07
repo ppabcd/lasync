@@ -97,7 +97,10 @@ type backupEntry struct {
 	Raw     string `json:"raw"`
 }
 
-func backupPath() string {
+func backupPath() string { return filepath.Join(DefaultConfigDir(), "powersave-backup.json") }
+
+// legacyBackupPath: lokasi sebelum disatukan ke folder Oper (%AppData%\lansync).
+func legacyBackupPath() string {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		dir = os.TempDir()
@@ -107,7 +110,11 @@ func backupPath() string {
 
 func loadBackup() []backupEntry {
 	var b []backupEntry
-	if raw, err := os.ReadFile(backupPath()); err == nil {
+	raw, err := os.ReadFile(backupPath())
+	if err != nil {
+		raw, err = os.ReadFile(legacyBackupPath())
+	}
+	if err == nil {
 		json.Unmarshal(raw, &b)
 	}
 	return b
@@ -215,6 +222,7 @@ func RestorePowerSaving(w io.Writer) error {
 		return err
 	}
 	os.Remove(backupPath())
+	os.Remove(legacyBackupPath())
 	time.Sleep(8 * time.Second)
 	fmt.Fprintln(w, "selesai, hemat daya kabel menyala lagi")
 	return nil

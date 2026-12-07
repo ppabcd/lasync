@@ -44,15 +44,44 @@ public partial class App : Application
             }
         };
         SetupTray();
-        _window.Show();
+        // Dijalankan otomatis saat login (--tray): langsung di tray, jendela tidak dibuka.
+        if (Array.IndexOf(e.Args, "--tray") < 0) _window.Show();
+        else _window.StartHidden();
+    }
+
+    // ---- jalankan saat Windows mulai (HKCU\...\Run, tanpa hak Administrator) ----
+
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static bool StartWithWindows
+    {
+        get
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey);
+            return k?.GetValue("Oper") is string v && v.Contains(Environment.ProcessPath ?? "\0", StringComparison.OrdinalIgnoreCase);
+        }
+        set
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) k.SetValue("Oper", $"\"{Environment.ProcessPath}\" --tray");
+            else k.DeleteValue("Oper", false);
+        }
     }
 
     private void SetupTray()
     {
-        var icon = Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? "") ?? Drawing.SystemIcons.Application;
+        var icon = LoadIcon();
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Buka Oper", null, (_, _) => ShowWindow());
         menu.Items.Add("Buka folder diterima", null, (_, _) => _window?.OpenReceivedFolder());
+        var autostart = new Forms.ToolStripMenuItem("Jalankan saat Windows mulai") { CheckOnClick = true };
+        menu.Opening += (_, _) => autostart.Checked = StartWithWindows;
+        autostart.CheckedChanged += (_, _) =>
+        {
+            if (autostart.Checked != StartWithWindows) StartWithWindows = autostart.Checked;
+            _window?.SyncAutostart();
+        };
+        menu.Items.Add(autostart);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Keluar", null, (_, _) => Quit());
 
@@ -69,6 +98,24 @@ public partial class App : Application
             if (_balloonPath != null) Reveal(_balloonPath);
             else ShowWindow();
         };
+    }
+
+    // Ikon dari resource (ukuran tray yang pas untuk DPI layar); cadangan: ikon exe.
+    private static Drawing.Icon LoadIcon()
+    {
+        try
+        {
+            var res = GetResourceStream(new Uri("pack://application:,,,/oper.ico"));
+            if (res != null)
+            {
+                using var s = res.Stream;
+                return new Drawing.Icon(s, Forms.SystemInformation.SmallIconSize);
+            }
+        }
+        catch
+        {
+        }
+        return Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? "") ?? Drawing.SystemIcons.Application;
     }
 
     public void NotifyReceived(ReceivedFile f)

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ServiceManagement
 import UserNotifications
 
 @MainActor
@@ -23,6 +24,40 @@ final class Store: ObservableObject {
     var received: [Received] { Array((state?.received ?? []).prefix(6)) }
     var busy: Bool {
         jobs.contains { !["done", "failed"].contains($0.status) } || !incoming.isEmpty
+            || folders.contains { $0.state == "syncing" }
+    }
+
+    // ---- buka saat login ----
+
+    @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            show("Gagal mengubah Buka saat Login: \(error.localizedDescription)")
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+        if on && SMAppService.mainApp.status == .requiresApproval {
+            show("Izinkan Oper di Pengaturan Sistem → Umum → Item Login")
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
+    // ---- jangan tidur saat sibuk ----
+
+    // Mac yang tidur memutus kabel dan transfer. Selama ada transfer / sync, cegah tidur
+    // otomatis (layar tetap boleh mati); tutup laptop tetap menidurkan seperti biasa.
+    private var sleepActivity: NSObjectProtocol?
+
+    private func updateSleepGuard() {
+        if busy, sleepActivity == nil {
+            sleepActivity = ProcessInfo.processInfo.beginActivity(
+                options: [.idleSystemSleepDisabled, .userInitiated], reason: "Oper sedang mentransfer file")
+        } else if !busy, let a = sleepActivity {
+            ProcessInfo.processInfo.endActivity(a)
+            sleepActivity = nil
+        }
     }
     var hint: String? {
         links.first { $0.hint != nil }?.hint.map { $0.replacingOccurrences(of: #" → jalankan.*$"#, with: "", options: .regularExpression) }
@@ -41,6 +76,7 @@ final class Store: ObservableObject {
             do {
                 let s = try await API.state()
                 if s != state { state = s }
+                updateSleepGuard()
                 if error != nil { error = nil }
                 notifyNewFiles(s.received ?? [])
             } catch {

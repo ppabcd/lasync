@@ -12,6 +12,7 @@
     <AssemblyName>Oper</AssemblyName>
     <RootNamespace>Oper</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\oper.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Application.ThemeMode (Fluent) masih ditandai eksperimental (WPF0001) -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
@@ -20,6 +21,11 @@
     <Version>0.2.0</Version>
     <Product>Oper</Product>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ikon untuk jendela & tray (dibaca saat runtime) -->
+    <Resource Include="..\..\assets\oper.ico" Link="oper.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- core Go, di-build lebih dulu oleh build.ps1 ke bin\lansync.exe -->
