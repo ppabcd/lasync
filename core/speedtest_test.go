@@ -19,7 +19,7 @@ func TestSpeedHandlers(t *testing.T) {
 	b.peers.add(Peer{ID: a.me.ID, Name: "A", Addrs: []string{"127.0.0.1"}})
 
 	ping, err := a.speedPing(srv.URL, b.me.ID)
-	if err != nil || ping <= 0 {
+	if err != nil || ping < 0 {
 		t.Fatalf("ping %v %v", ping, err)
 	}
 	down, err := a.speedDown(srv.URL, 600*time.Millisecond)

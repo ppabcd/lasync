@@ -262,7 +262,8 @@ func (d *Daemon) speedPing(base, wantID string) (float64, error) {
 		return 0, errors.New("tidak terjangkau")
 	}
 	slices.Sort(rtts)
-	return float64(rtts[len(rtts)/2].Microseconds()) / 1000, nil
+	// Jam Windows kasar untuk jeda sekecil ini (loopback bisa terbaca 0); minimal 1 µs.
+	return float64(max(rtts[len(rtts)/2], time.Microsecond).Microseconds()) / 1000, nil
 }
 
 func (d *Daemon) speedReq(ctx context.Context, method, url string, body io.Reader) (*http.Response, error) {
