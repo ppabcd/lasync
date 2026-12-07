@@ -1,0 +1,23 @@
+# Daemon lansync untuk server Linux, berjalan sebagai user %i.
+#   sudo systemctl enable --now lansync@<user>
+# Opsi tambahan (mis. --accept): buat /etc/default/lansync berisi
+#   LANSYNC_OPTS="--accept nama-laptop --sync-root /srv/oper"
+[Unit]
+Description=lansync (Oper) untuk %i: kirim & sync file lewat LAN
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+EnvironmentFile=-/etc/default/lansync
+ExecStart=/usr/local/bin/lansync run $LANSYNC_OPTS
+Restart=on-failure
+RestartSec=3
+# keamanan dasar: tidak bisa naik hak akses, /usr dan /etc read-only
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

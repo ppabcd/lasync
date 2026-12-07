@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Oper untuk Windows: WPF + tema Fluent bawaan Windows 11.
+       Core Go (lansync.exe) dijalankan di belakang layar dan diajak bicara lewat API lokal. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Oper</AssemblyName>
+    <RootNamespace>Oper</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Application.ThemeMode (Fluent) masih ditandai eksperimental (WPF0001) -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- DPI diatur di sini, bukan di app.manifest (WFO0003 karena WinForms tray) -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Version>0.2.0</Version>
+    <Product>Oper</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- core Go, di-build lebih dulu oleh build.ps1 ke bin\lansync.exe -->
+    <None Include="..\..\bin\lansync.exe" Link="lansync.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\bin\lansync.exe')" />
+  </ItemGroup>
+
+</Project>

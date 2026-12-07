@@ -1,0 +1,270 @@
+<Window x:Class="Oper.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Oper"
+        Width="460" Height="700" MinWidth="380" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
+        <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <Style x:Key="Secondary" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,20,0,8" />
+        </Style>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="24,12,24,16">
+
+        <!-- Judul -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,4,0,4">
+            <TextBlock Text="Oper" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock x:Name="MeText" Text="Menyiapkan…" Margin="0,2,0,0"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+
+        <!-- Bawah: folder diterima + status jalur lokal -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <Button Content="Buka folder diterima" Click="OpenFolder_Click" DockPanel.Dock="Left" />
+            <TextBlock x:Name="LinkText" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Secondary}" />
+        </DockPanel>
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Visibility="Collapsed" Style="{StaticResource Secondary}" />
+
+        <!-- Pesan error / saran kabel -->
+        <Border x:Name="ErrorBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,12,0,0"
+                Padding="14,10" CornerRadius="4"
+                Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}">
+            <TextBlock x:Name="ErrorText" TextWrapping="Wrap" />
+        </Border>
+        <Border x:Name="FirewallBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,12,0,0"
+                Padding="14,10" CornerRadius="4"
+                Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+            <DockPanel>
+                <Button x:Name="FirewallButton" DockPanel.Dock="Right" Margin="12,0,0,0" Content="Izinkan"
+                        VerticalAlignment="Center" Click="Firewall_Click" />
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"
+                           Text="Windows Firewall memblokir Oper, jadi komputer lain tidak bisa menemukan PC ini. Izinkan untuk jaringan lokal saja." />
+            </DockPanel>
+        </Border>
+        <Border x:Name="HintBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,12,0,0"
+                Padding="14,10" CornerRadius="4"
+                Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+            <DockPanel>
+                <Button x:Name="FixButton" DockPanel.Dock="Right" Margin="12,0,0,0" Content="Perbaiki"
+                        VerticalAlignment="Center" Click="Fix_Click" />
+                <TextBlock x:Name="HintText" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+            <StackPanel Margin="0,0,4,0">
+
+                <!-- Undangan sync dari perangkat lain -->
+                <ItemsControl x:Name="InviteList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,16,0,0" Padding="14,12" CornerRadius="6" BorderThickness="1"
+                                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="&#xE8F4;" FontFamily="{StaticResource Icons}" FontSize="22"
+                                               VerticalAlignment="Center" Margin="0,0,14,0" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Secondary}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Button Content="Tolak" Tag="{Binding FolderId}" Click="Decline_Click" Margin="0,0,6,0" />
+                                        <Button Content="Terima…" Tag="{Binding FolderId}" Click="Accept_Click"
+                                                Style="{DynamicResource AccentButtonStyle}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="Perangkat" Style="{StaticResource SectionTitle}" />
+
+                <StackPanel x:Name="SearchingPanel" Margin="0,0,0,4">
+                    <ProgressBar IsIndeterminate="True" Margin="0,0,0,10" />
+                    <TextBlock Text="Mencari perangkat lain…" />
+                    <TextBlock Text="Buka Oper di komputer lain yang tersambung kabel LAN atau WiFi yang sama."
+                               TextWrapping="Wrap" Margin="0,2,0,0" Style="{StaticResource Secondary}" />
+                </StackPanel>
+
+                <ItemsControl x:Name="PeerList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" AllowDrop="True"
+                                    DragEnter="Peer_DragEnter" DragOver="Peer_DragOver"
+                                    DragLeave="Peer_DragLeave" Drop="Peer_Drop">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="24"
+                                               VerticalAlignment="Center" Margin="0,0,14,0" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding PathText}" Style="{StaticResource Secondary}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Button Content="Kirim file…" Tag="{Binding Id}" Click="SendButton_Click"
+                                                Style="{DynamicResource AccentButtonStyle}" Margin="0,0,6,0" />
+                                        <Button Tag="{Binding Id}" Click="PeerMore_Click" ToolTip="Lainnya" Padding="8,5">
+                                            <TextBlock Text="&#xE712;" FontFamily="{StaticResource Icons}" FontSize="14" />
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                               Text="{Binding SpeedText}" TextWrapping="Wrap"
+                                               Visibility="{Binding HasSpeed, Converter={StaticResource BoolVis}}"
+                                               Style="{StaticResource Secondary}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="DropHint" Text="Seret file ke perangkat untuk mengirim." Margin="0,4,0,0"
+                           Visibility="Collapsed" Style="{StaticResource Secondary}" />
+
+                <DockPanel Margin="0,20,0,8">
+                    <Button x:Name="AddFolderButton" DockPanel.Dock="Right" Click="AddFolder_Click"
+                            ToolTip="Pilih folder yang akan selalu sama isinya di kedua komputer">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="{StaticResource Icons}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="Sync folder…" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="Folder sync" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock x:Name="FoldersEmpty" TextWrapping="Wrap" Style="{StaticResource Secondary}" FontSize="14"
+                           Text="Folder sync selalu sama isinya di kedua komputer: tambah, ubah, atau hapus file di satu sisi, sisi lain ikut." />
+                <ItemsControl x:Name="FolderList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" ToolTip="{Binding Path}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="22"
+                                               VerticalAlignment="Center" Margin="0,0,14,0" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <ProgressBar Margin="0,6,0,4" Value="{Binding Percent, Mode=OneWay}"
+                                                     Visibility="{Binding Syncing, Converter={StaticResource BoolVis}}" />
+                                        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                        <Button Content="Buka" Tag="{Binding Path}" Click="OpenSyncFolder_Click" Margin="0,0,6,0" />
+                                        <Button Tag="{Binding Id}" Click="FolderMore_Click" ToolTip="Lainnya" Padding="8,5">
+                                            <TextBlock Text="&#xE712;" FontFamily="{StaticResource Icons}" FontSize="14" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock x:Name="TransferTitle" Text="Transfer" Visibility="Collapsed" Style="{StaticResource SectionTitle}" />
+                <ItemsControl x:Name="TransferList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Margin="12,0,0,0"
+                                                   VerticalAlignment="Center" Style="{StaticResource Secondary}" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <ProgressBar Margin="0,8,0,6"
+                                                 Value="{Binding Percent, Mode=OneWay}"
+                                                 IsIndeterminate="{Binding Indeterminate, Mode=OneWay}" />
+                                    <TextBlock Text="{Binding Status}" HorizontalAlignment="Right" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Failed}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Done}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="Diterima" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="ReceivedEmpty" Text="File yang diterima akan muncul di sini."
+                           Style="{StaticResource Secondary}" FontSize="14" />
+                <ItemsControl x:Name="ReceivedList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Tampilkan" Tag="{Binding Path}"
+                                            Click="Reveal_Click" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Secondary}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

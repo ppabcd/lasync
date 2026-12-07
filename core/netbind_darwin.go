@@ -1,0 +1,20 @@
+package core
+
+import "syscall"
+
+// bindToIface (macOS): IP_BOUND_IF memaksa paket keluar lewat interface tertentu.
+func bindToIface(index int) func(network, address string, c syscall.RawConn) error {
+	if index <= 0 {
+		return nil
+	}
+	return func(network, address string, c syscall.RawConn) error {
+		var serr error
+		err := c.Control(func(fd uintptr) {
+			serr = syscall.SetsockoptInt(int(fd), syscall.IPPROTO_IP, syscall.IP_BOUND_IF, index)
+		})
+		if err != nil {
+			return err
+		}
+		return serr
+	}
+}

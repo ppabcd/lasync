@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lansync discovery</title>
+<style>
+/* VOICE: plain technical handoff
+   IDEA: a well-set README
+   PICTURE: the code itself
+   COLOUR and TYPE: white/ink, ultramarine accent; system sans + mono
+   LAYOUT: one reading column, file links row */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e8e9f2);--mut:light-dark(#5b5f6b,#9a9db0);--acc:light-dark(#1d2bd8,#8f98ff);--code:light-dark(#f4f5f8,#161827);--line:light-dark(#e2e4ea,#262940)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:880px;margin:0 auto;padding:clamp(28px,4vw,56px) max(5vw,16px)}
+h1{font-size:clamp(30px,5vw,42px);line-height:1.08;margin:0 0 8px;text-wrap:balance}
+h2{font-size:20px;margin:36px 0 10px}
+p,li{max-width:70ch}.mut{color:var(--mut)}
+ol{padding-left:22px}li{margin:6px 0}
+code{font:14px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+:not(pre)>code{background:var(--code);padding:1px 6px;border-radius:4px}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}.scroll a{flex:none;font-size:14px;color:var(--acc);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.blk{border:1px solid var(--line);border-radius:8px;background:var(--code);margin:10px 0 20px}
+.blk .h{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 14px;border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+pre{margin:0;padding:14px;overflow-x:auto;max-height:520px}pre code{overflow-wrap:normal;white-space:pre}
+button{font:14px system-ui,sans-serif;min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+html{scroll-padding-top:16px}
+</style></head><body><main>
+<h1>lansync v2: kabel + WiFi, transfer file</h1>
+<p class="mut">Core Go yang sama untuk Mac dan Windows. Daemon menemukan device lewat UDP 47100, menerima file lewat HTTP 47101, dan menyediakan API lokal di 127.0.0.1:47102 untuk CLI/UI. Jalur tercepat dipilih otomatis; kalau kabel putus, pindah ke WiFi dan melanjutkan dari chunk terakhir.</p>
+
+<h2>Untuk Claude di Windows</h2>
+<ol>
+<li>Hentikan <code>lansync.exe</code> versi lama (v1 tidak kompatibel dengan v2).</li>
+<li>Kosongkan <code>E:\lansync</code> dari file <code>.go</code> lama (simpan script realtek-*.ps1 dan backup CSV), lalu buat semua {{COUNT}} file di bawah persis seperti tertulis. <code>go.mod</code> sudah <code>go 1.26</code>.</li>
+<li><code>go vet ./...</code> lalu <code>go test ./...</code> lalu <code>go build -o lansync.exe .</code></li>
+<li>Jalankan daemon di satu terminal: <code>.\lansync.exe</code>. Kalau ada dialog firewall, izinkan Private dan Public. Port baru TCP 47101 juga perlu masuk; aturan firewall per-program yang sudah ada untuk <code>E:\lansync\lansync.exe</code> biasanya sudah mencakup.</li>
+<li>Di terminal lain: <code>.\lansync.exe links</code> (harus menunjukkan Ethernet 1000 Mbps, EEE/Green/Power Saving Disabled) dan <code>.\lansync.exe peers</code> (harus ada MacBook-Pro-Reza dengan dua jalur: 192.168.0.12 dan 169.254.x.x).</li>
+<li>Tes kirim: buat file uji, mis. <code>fsutil file createnew E:\lansync\tes-1gb.bin 1073741824</code>, lalu <code>.\lansync.exe send macbook E:\lansync\tes-1gb.bin</code>. Output menunjukkan kecepatan dan jalur (via 169.254.x.x = kabel).</li>
+<li>File yang diterima masuk ke <code>%USERPROFILE%\Downloads\lansync</code>.</li>
+</ol>
+
+<h2>Perintah</h2>
+<p><code>lansync</code> daemon · <code>lansync peers</code> · <code>lansync send &lt;device&gt; &lt;file&gt;</code> · <code>lansync links</code> · <code>lansync fix-eee</code> (Windows, minta UAC) · <code>lansync restore-eee</code></p>
+
+<h2>File</h2>
+<nav class="scroll">{{NAV}}</nav>
+{{FILES}}
+</main>
+<script>{
+for(const b of document.querySelectorAll('button[data-t]')){
+  b.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(document.getElementById(b.dataset.t).textContent);b.textContent='Copied'}
+    catch(e){b.textContent='Gagal, salin manual'}
+    setTimeout(()=>b.textContent='Copy',1600);
+  });
+}
+}</script>
+</body></html>

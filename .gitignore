@@ -1,0 +1,18 @@
+# hasil build
+/bin/
+app/mac/.build/
+app/windows/bin/
+app/windows/obj/
+*.exe
+*.app/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# data runtime (kalau tidak sengaja jalan di folder ini)
+.oper/
+share/index.html
