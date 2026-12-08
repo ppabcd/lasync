@@ -1,0 +1,19 @@
+# build output
+/bin/
+app/mac/.build/
+app/windows/bin/
+app/windows/obj/
+*.exe
+*.app/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# runtime data (if the core ever runs inside this folder)
+.lasync/
+.oper/
+share/index.html

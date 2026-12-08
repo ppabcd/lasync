@@ -1,0 +1,23 @@
+# lansync daemon for Linux servers, running as user %i.
+#   sudo systemctl enable --now lansync@<user>
+# Extra options (e.g. --accept): create /etc/default/lansync with
+#   LANSYNC_OPTS="--accept laptop-name --sync-root /srv/lasync"
+[Unit]
+Description=LaSync core for %i: send and sync files over the LAN
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+EnvironmentFile=-/etc/default/lansync
+ExecStart=/usr/local/bin/lansync run $LANSYNC_OPTS
+Restart=on-failure
+RestartSec=3
+# basic hardening: no privilege escalation, /usr and /etc read-only
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LaSync for Windows: WPF with the built-in Windows 11 Fluent theme.
+       The Go core (lansync.exe) runs in the background and is driven through its local API. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>LaSync</AssemblyName>
+    <RootNamespace>LaSync</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\lasync.ico</ApplicationIcon>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Application.ThemeMode (Fluent) is still marked experimental (WPF0001) -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- DPI is set here, not in app.manifest (WFO0003 because of the WinForms tray) -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Version>0.2.0</Version>
+    <Product>LaSync</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- icon for the window and tray (read at runtime) -->
+    <Resource Include="..\..\assets\lasync.ico" Link="lasync.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the Go core, built first by build.ps1 into bin\lansync.exe -->
+    <None Include="..\..\bin\lansync.exe" Link="lansync.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\bin\lansync.exe')" />
+  </ItemGroup>
+
+</Project>
