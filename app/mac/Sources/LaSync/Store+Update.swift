@@ -34,7 +34,9 @@ extension Store {
     func followUpdate(_ st: UpdateStatus?) {
         guard let st else { return }
         if st.installed {
-            relaunch()
+            // Only the old app restarts; a relaunched one that already is the new version does not.
+            let mine = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            if mine != st.latest { relaunch() }
         } else if st.available, let v = st.latest, notifiedUpdate != v {
             notifiedUpdate = v
             let c = UNMutableNotificationContent()

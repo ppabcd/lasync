@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"runtime"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 const (
 	updateFirstCheck = 30 * time.Second
 	updateEvery      = 24 * time.Hour
+	updateExitDelay  = 3 * time.Second
 )
 
 // UpdateStatus is what the apps show about updates.
@@ -127,6 +129,12 @@ func (u *updater) downloadAndInstall(rel update.Release) {
 		return
 	}
 	log.Printf("⬆️  installed LaSync %s; restarting", rel.Version)
+	// On a Mac this core is the old version now: leave once the app has seen "installed", so
+	// the relaunched app starts the new core instead of finding this one. (The Windows
+	// installer closes it itself; a Linux service is updated with `lansync update`.)
+	if runtime.GOOS == "darwin" {
+		time.AfterFunc(updateExitDelay, func() { os.Exit(0) })
+	}
 }
 
 func (u *updater) fetchAndInstall(rel update.Release) error {

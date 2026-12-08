@@ -17,7 +17,11 @@ final class Store: ObservableObject {
     var notifiedUpdate: String?
     var relaunching = false
 
+    /// The app's store, so quitting can stop the core even if the panel was never opened.
+    static weak var main: Store?
+
     init() {
+        Store.main = self
         Task { await run() }
     }
 

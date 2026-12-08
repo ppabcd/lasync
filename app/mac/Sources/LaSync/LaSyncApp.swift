@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated { store?.daemon.stop() }
+        MainActor.assumeIsolated { (store ?? Store.main)?.daemon.stop() }
     }
 }
 
