@@ -57,7 +57,7 @@ tag's message as the notes.
 | Linux | `VERSION=X.Y.Z ./scripts/build-cli.sh` | `lansync-X.Y.Z-linux-<arch>.tar.gz` |
 
 ```
-git tag -a vX.Y.Z -m "vX.Y.Z: <summary>" -m "<release notes>"
+git tag -a --cleanup=verbatim vX.Y.Z -m "vX.Y.Z: <summary>" -m "<release notes>"   # verbatim keeps ## headings
 git push origin vX.Y.Z        # the Release workflow does the rest
 ```
 
