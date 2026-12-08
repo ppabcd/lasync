@@ -1,20 +1,16 @@
-# LaSync (lansync)
+# LaSync
 
 Send and sync files between computers (Mac, Windows, Linux) over a LAN cable and/or WiFi,
 without setting up the network. The fastest path is picked automatically and switched when it drops.
-
-- **core/**: Go: discovery (UDP 47100), transfer & sync (HTTPS 47101), local API (127.0.0.1:47102)
-- **cmd/lansync/**: CLI + daemon (`lansync help`), also for headless servers
-- **app/mac/**: SwiftUI menu bar app → `app/mac/build.sh` → `bin/LaSync.app`
-- **app/windows/**: WPF (Fluent) → `powershell -ExecutionPolicy Bypass -File app\windows\build.ps1 [-Install]`
-- **deploy/linux/**: systemd unit + installer; `./build-cli.sh` builds binaries for every OS in `bin/cli/`
 
 ## Download
 
 Installers for Mac (.dmg), Windows (setup.exe) and Linux (CLI tarballs) are on the
 [Releases](../../releases) page.
 
-Features: manual file and folder sending, two-way folder sync (invites + a key per folder, conflicts
+## Features
+
+Manual file and folder sending, two-way folder sync (invites + a key per folder, conflicts
 keep both copies, deletes go to `.lasync/trash`), per-path speed test, cable link diagnostics
 (EEE / Realtek power saving on Windows), Windows Firewall permission.
 
@@ -31,6 +27,23 @@ sending stops and the app warns. Trust is either "always" (`trusted.json` in the
 in `identity-key.pem` in the config folder (mode 0600).
 
 On a server: `lansync connect <device>` (or `--code 123456` without a terminal).
+
+## Project layout
+
+```
+app/mac/           SwiftUI menu bar app       build.sh → bin/LaSync.app, make-dmg.sh → .dmg
+app/windows/       WPF (Fluent) app           build.ps1 [-Install | -Release]
+cmd/lansync/       CLI and headless daemon    lansync help
+internal/core/     discovery (UDP 47100), pairing, transfer and sync (HTTPS 47101),
+                   local API for the apps (127.0.0.1:47102)
+internal/netlink/  cable speed, power saving, Windows Firewall, binding to an interface
+internal/identity/ the device's TLS key and certificate
+internal/stall/    gives up on transfers that stop moving (a pulled cable)
+internal/appdir/   config folder;  internal/fsutil/  small file helpers
+deploy/linux/      systemd unit and installer for servers
+scripts/           build-cli.sh: the CLI for every OS → bin/cli/
+assets/            app icon (make-icons.sh regenerates .icns/.ico)
+```
 
 ## Development
 

@@ -96,7 +96,7 @@ Run the project's own checks too — the strict check does not replace them:
 gofmt -l .                      # must print nothing
 go vet ./... && GOOS=windows go vet ./... && GOOS=linux go vet ./...
 go test -race ./core            # unit + in-process two-daemon tests
-./build-cli.sh                  # cross-builds every OS
+./scripts/build-cli.sh                  # cross-builds every OS
 ```
 
 ## Before you hand back

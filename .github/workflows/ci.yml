@@ -37,11 +37,11 @@ jobs:
         with:
           go-version-file: go.mod
       - name: gofmt
-        run: test -z "$(gofmt -l core cmd)" || { gofmt -l core cmd; exit 1; }
+        run: test -z "$(gofmt -l internal cmd)" || { gofmt -l internal cmd; exit 1; }
       - name: strict-check (no new findings over the baseline)
         run: go run .claude/skills/strict-check-go/scripts/*.go
       - name: cross-build the CLI for every OS
-        run: ./build-cli.sh
+        run: ./scripts/build-cli.sh
 
   commits:
     name: Commit messages

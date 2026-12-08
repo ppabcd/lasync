@@ -6,13 +6,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"lansync/internal/netlink"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"lansync/core"
+	"lansync/internal/core"
 )
 
 // api calls the daemon's local control API.
@@ -311,14 +312,14 @@ func cmdUnsync(q string) error {
 }
 
 func cmdLinks() error {
-	var links []core.LinkInfo
+	var links []netlink.LinkInfo
 	if err := api("GET", "/api/links", nil, &links); err != nil {
 		// daemon not running: diagnose directly
-		if links, err = core.Links(); err != nil {
+		if links, err = netlink.Links(); err != nil {
 			return err
 		}
 	}
-	core.PrintLinks(os.Stdout, links)
+	netlink.PrintLinks(os.Stdout, links)
 	return nil
 }
 

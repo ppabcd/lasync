@@ -34,7 +34,7 @@ Bump all of them in one `chore(release): vX.Y.Z` commit just before tagging:
 
 | Part | File |
 |---|---|
-| Go core / CLI | `core/version.go` (`Version`) once it exists, otherwise the tag alone |
+| Go core / CLI | `internal/core/version.go` (`Version`) once it exists, otherwise the tag alone |
 | Mac app | `app/mac/Info.plist` `CFBundleShortVersionString` (+ `CFBundleVersion`) |
 | Windows app | `app/windows/LaSync.csproj` `<Version>` |
 
@@ -54,7 +54,7 @@ tag's message as the notes.
 |---|---|---|
 | Mac | `app/mac/build.sh && app/mac/make-dmg.sh` | `LaSync-X.Y.Z-mac.dmg` |
 | Windows | `app\windows\build.ps1 -Release` (Inno Setup 6) | `LaSync-X.Y.Z-windows-setup.exe` |
-| Linux | `VERSION=X.Y.Z ./build-cli.sh` | `lansync-X.Y.Z-linux-<arch>.tar.gz` |
+| Linux | `VERSION=X.Y.Z ./scripts/build-cli.sh` | `lansync-X.Y.Z-linux-<arch>.tar.gz` |
 
 ```
 git tag -a vX.Y.Z -m "vX.Y.Z: <summary>" -m "<release notes>"

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"lansync/core"
+	"lansync/internal/core"
 )
 
 type connectOpts struct {

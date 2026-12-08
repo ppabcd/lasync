@@ -6,12 +6,14 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"lansync/internal/appdir"
+	"lansync/internal/netlink"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 
-	"lansync/core"
+	"lansync/internal/core"
 )
 
 const usage = `lansync — send and sync files between computers over a LAN cable or WiFi
@@ -111,18 +113,18 @@ func main() {
 		need(1, 1, "power-saving on|off")
 		switch args[0] {
 		case "on":
-			err = core.RestorePowerSaving(os.Stdout)
+			err = netlink.RestorePowerSaving(os.Stdout)
 		case "off":
-			err = core.FixPowerSaving(os.Stdout)
+			err = netlink.FixPowerSaving(os.Stdout)
 		default:
 			err = fmt.Errorf("usage: lansync power-saving on|off")
 		}
 	case "fix-eee":
-		err = core.FixPowerSaving(os.Stdout)
+		err = netlink.FixPowerSaving(os.Stdout)
 	case "restore-eee":
-		err = core.RestorePowerSaving(os.Stdout)
+		err = netlink.RestorePowerSaving(os.Stdout)
 	case "allow-firewall":
-		err = core.FixFirewall(os.Stdout)
+		err = netlink.FixFirewall(os.Stdout, core.Ports())
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
@@ -141,7 +143,7 @@ func runDaemon(args []string) error {
 	name := fs.String("name", os.Getenv("LANSYNC_NAME"), "")
 	recv := fs.String("recv", core.DefaultRecvDir(), "")
 	syncRoot := fs.String("sync-root", "", "")
-	config := fs.String("config", core.DefaultConfigDir(), "")
+	config := fs.String("config", appdir.Config(), "")
 	accept := fs.String("accept", "", "")
 	fs.Parse(args)
 
