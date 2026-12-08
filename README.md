@@ -159,7 +159,7 @@ assets/             app icon (make-icons.sh regenerates .icns and .ico)
 
 - **[CI](.github/workflows/ci.yml)** runs on every pull request and push to `main`: Go tests on
   Linux, macOS and Windows, gofmt, the code rules check, CLI cross-builds, both apps, and the
-  commit messages of a pull request.
+  messages of every new commit.
 - **[Release](.github/workflows/release.yml)** runs when a `vX.Y.Z` tag is pushed: it checks the
   app versions match the tag, builds the Mac `.dmg`, the Windows installer and the Linux tarballs,
   signs their `SHA256SUMS` for the in-app updater (`UPDATE_SIGNING_KEY` secret, see

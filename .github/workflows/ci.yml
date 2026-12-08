@@ -45,19 +45,24 @@ jobs:
 
   commits:
     name: Commit messages
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: check every commit in the pull request
+      - name: check every new commit (pull request, or push to main)
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          # A first or forced push has no usable base: check only the pushed commit then.
+          if git merge-base --is-ancestor "$BASE" "$HEAD" 2>/dev/null; then
+            range="$BASE..$HEAD"
+          else
+            range="$HEAD^!"
+          fi
           status=0
-          for c in $(git rev-list --no-merges "$BASE..$HEAD"); do
+          for c in $(git rev-list --no-merges "$range"); do
             git log -1 --format=%B "$c" | .claude/skills/commit-messages/scripts/check-commit-message.sh - || status=1
           done
           exit $status
