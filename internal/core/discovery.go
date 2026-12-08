@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"lansync/internal/netlink"
 	"log"
 	"net"
 	"time"
+
+	"lansync/internal/netlink"
 )
 
 // Announce is sent via UDP broadcast every 2 seconds.

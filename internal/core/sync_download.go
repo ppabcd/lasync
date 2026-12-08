@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"lansync/internal/fsutil"
-	"lansync/internal/stall"
 	"log"
 	"net/http"
 	"net/url"
@@ -14,6 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"lansync/internal/fsutil"
+	"lansync/internal/stall"
 )
 
 // Folder sync: downloading a file, deleting to the trash, conflict copies.

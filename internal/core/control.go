@@ -3,10 +3,11 @@ package core
 import (
 	"bytes"
 	"encoding/json"
-	"lansync/internal/netlink"
 	"net/http"
 	"sync"
 	"time"
+
+	"lansync/internal/netlink"
 )
 
 type Job struct {
@@ -87,6 +88,7 @@ type State struct {
 	Invites  []Invite       `json:"invites"`
 	Speed    []SpeedReport  `json:"speed"`
 	Pairing  []Pending      `json:"pairing"`
+	Update   UpdateStatus   `json:"update"`
 }
 
 func (d *Daemon) State() State {
@@ -101,7 +103,7 @@ func (d *Daemon) State() State {
 		Me: me, RecvDir: d.RecvDir(), Peers: d.Peers(), Jobs: d.Jobs(),
 		Incoming: d.Incoming(), Received: d.Received(),
 		Folders: d.Folders(), Invites: d.Invites(), Speed: d.SpeedTests(),
-		Pairing: d.Pairing(),
+		Pairing: d.Pairing(), Update: d.upd.status(),
 	}
 }
 
@@ -115,7 +117,7 @@ func (d *Daemon) ControlHandler() http.Handler {
 		writeJSON(w, 200, d.State())
 	})
 	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"me": d.me, "recv_dir": d.RecvDir()})
+		writeJSON(w, 200, map[string]any{"me": d.me, "recv_dir": d.RecvDir(), "version": Version})
 	})
 	mux.HandleFunc("GET /api/peers", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, d.Peers())
@@ -266,6 +268,7 @@ func (d *Daemon) ControlHandler() http.Handler {
 		writeJSON(w, 200, res)
 	})
 	d.pairRoutes(mux)
+	d.updateRoutes(mux)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") != "" || r.Header.Get("X-Lansync") != "1" || r.Host != ControlAddr {

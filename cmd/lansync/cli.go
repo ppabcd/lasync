@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"lansync/internal/netlink"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"lansync/internal/core"
+	"lansync/internal/netlink"
 )
 
 // api calls the daemon's local control API.

@@ -6,14 +6,14 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"lansync/internal/appdir"
-	"lansync/internal/netlink"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 
+	"lansync/internal/appdir"
 	"lansync/internal/core"
+	"lansync/internal/netlink"
 )
 
 const usage = `lansync — send and sync files between computers over a LAN cable or WiFi
@@ -53,6 +53,12 @@ Network:
                                   on the cable adapter (asks for Administrator)
   lansync fix-eee | restore-eee   same as power-saving off | on
   lansync allow-firewall          (Windows) allow lansync in the firewall (local network only)
+
+Updates:
+  lansync version                 this build's version
+  lansync update [--check]        install the newest release from GitHub (verified signature);
+                                  --check only reports it. On Linux run it with sudo, then
+                                  restart the service
 `
 
 func main() {
@@ -125,6 +131,11 @@ func main() {
 		err = netlink.RestorePowerSaving(os.Stdout)
 	case "allow-firewall":
 		err = netlink.FixFirewall(os.Stdout, core.Ports())
+	case "version", "--version":
+		fmt.Println("LaSync", core.Version)
+	case "update":
+		need(0, 1, "update [--check]")
+		err = cmdUpdate(len(args) == 1 && args[0] == "--check")
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:

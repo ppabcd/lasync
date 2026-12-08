@@ -85,6 +85,17 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: sign the installers for the in-app updater
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          test -n "$UPDATE_SIGNING_KEY" || { echo "the UPDATE_SIGNING_KEY secret is missing"; exit 1; }
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          go run ./scripts/signsums dist/SHA256SUMS
+          cat dist/SHA256SUMS
       - name: release notes from the tag annotation
         run: |
           git fetch --force --tags

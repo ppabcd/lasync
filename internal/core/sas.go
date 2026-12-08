@@ -29,11 +29,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"lansync/internal/identity"
 	"log"
 	"net/http"
 	"slices"
 	"time"
+
+	"lansync/internal/identity"
 )
 
 const (

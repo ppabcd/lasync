@@ -3,11 +3,12 @@ package core
 import (
 	"errors"
 	"fmt"
-	"lansync/internal/netlink"
 	"net"
 	"slices"
 	"sync"
 	"time"
+
+	"lansync/internal/netlink"
 )
 
 // Speed test: measure each path to one device (cable, WiFi) one at a time:

@@ -118,6 +118,16 @@ enum API {
         _ = try await call(request("api/pair/\(peer)/forget", method: "POST"), as: [String: String].self)
     }
 
+    // MARK: updates
+
+    static func checkForUpdate() async throws -> UpdateStatus {
+        try await call(request("api/update/check", method: "POST"), as: UpdateStatus.self)
+    }
+
+    static func installUpdate() async throws -> UpdateStatus {
+        try await call(request("api/update/install", method: "POST"), as: UpdateStatus.self)
+    }
+
     static func isUp() async -> Bool {
         var r = request("api/info")
         r.timeoutInterval = 1

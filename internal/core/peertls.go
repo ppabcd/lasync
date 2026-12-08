@@ -7,9 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"lansync/internal/identity"
-	"lansync/internal/netlink"
-	"lansync/internal/stall"
 	"log"
 	"net"
 	"net/http"
@@ -17,6 +14,10 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"lansync/internal/identity"
+	"lansync/internal/netlink"
+	"lansync/internal/stall"
 )
 
 type pathRTT struct {

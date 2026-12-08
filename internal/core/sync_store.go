@@ -2,10 +2,11 @@ package core
 
 import (
 	"encoding/json"
-	"lansync/internal/fsutil"
 	"log"
 	"os"
 	"path/filepath"
+
+	"lansync/internal/fsutil"
 )
 
 // Folder sync: saving folder settings and indexes.

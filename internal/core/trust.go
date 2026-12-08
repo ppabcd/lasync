@@ -3,7 +3,6 @@ package core
 import (
 	"encoding/json"
 	"errors"
-	"lansync/internal/fsutil"
 	"log"
 	"net/http"
 	"os"
@@ -11,6 +10,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"lansync/internal/fsutil"
 )
 
 const (

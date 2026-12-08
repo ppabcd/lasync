@@ -93,6 +93,7 @@ public partial class App : Application
             _window?.SyncAutostart();
         };
         menu.Items.Add(autostart);
+        menu.Items.Add("Check for updates", null, (_, _) => { ShowWindow(); _window?.CheckForUpdates(); });
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Quit());
 
@@ -150,6 +151,15 @@ public partial class App : Application
         var code = r.Code.Length == 6 ? r.Code[..3] + " " + r.Code[3..] : r.Code;
         _tray?.ShowBalloonTip(8000, $"{r.Name} wants to connect", $"Code {code}. Open LaSync and make sure the code is the same on both devices.", Forms.ToolTipIcon.None);
     }
+
+    public void NotifyUpdate(string version)
+    {
+        _balloonPath = null;
+        _tray?.ShowBalloonTip(6000, $"LaSync {version} is available", "Open LaSync to update.", Forms.ToolTipIcon.None);
+    }
+
+    /// The installer replaces the files and starts LaSync again; quit so it can.
+    public void QuitForUpdate() => Quit();
 
     private void ShowWindow()
     {

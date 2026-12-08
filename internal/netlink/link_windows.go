@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"lansync/internal/appdir"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +15,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf16"
+
+	"lansync/internal/appdir"
 )
 
 // psLinks: physical adapters that are Up + speed + power-saving options (uses RegistryKeyword,

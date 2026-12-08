@@ -14,6 +14,8 @@ final class Store: ObservableObject {
     private var seenReceived: Set<String>?
     var seenPairing: Set<String>?
     private var toastTask: Task<Void, Never>?
+    var notifiedUpdate: String?
+    var relaunching = false
 
     init() {
         Task { await run() }
@@ -86,6 +88,7 @@ final class Store: ObservableObject {
                 if error != nil { error = nil }
                 notifyNewFiles(s.received ?? [])
                 notifyPairing(s.pairing ?? [])
+                followUpdate(s.update)
             } catch {
                 self.error = "Can’t reach the core: \(error.localizedDescription)"
             }

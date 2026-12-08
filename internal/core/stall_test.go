@@ -2,11 +2,12 @@ package core
 
 import (
 	"bytes"
-	"lansync/internal/stall"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"lansync/internal/stall"
 )
 
 func TestStalledUploadIsGivenUpQuickly(t *testing.T) {

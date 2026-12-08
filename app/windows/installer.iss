@@ -43,8 +43,11 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Name: "firewall"; Description: "Allow LaSync through Windows Firewall (local network only; asks for Administrator)"
 
 [Run]
-Filename: "{app}\lansync.exe"; Parameters: "allow-firewall"; Flags: runhidden waituntilterminated; Tasks: firewall; StatusMsg: "Allowing LaSync in Windows Firewall…"
+; In-app updates run this installer silently: the firewall permission for this folder already
+; exists, so no UAC prompt then, and LaSync is started again afterwards.
+Filename: "{app}\lansync.exe"; Parameters: "allow-firewall"; Flags: runhidden waituntilterminated; Tasks: firewall; Check: not WizardSilent; StatusMsg: "Allowing LaSync in Windows Firewall…"
 Filename: "{app}\LaSync.exe"; Description: "Start LaSync"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\LaSync.exe"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /F /IM LaSync.exe & taskkill /F /IM lansync.exe"; Flags: runhidden; RunOnceId: "StopLaSync"

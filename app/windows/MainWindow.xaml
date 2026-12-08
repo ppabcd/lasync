@@ -44,8 +44,9 @@
         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <WrapPanel>
                 <Button Content="Open received folder" Click="OpenFolder_Click" Margin="0,0,6,4" />
-                <Button Content="View log" Click="OpenLog_Click" Margin="0,0,16,4"
+                <Button Content="View log" Click="OpenLog_Click" Margin="0,0,6,4"
                         ToolTip="Open the LaSync activity log (useful when something goes wrong)" />
+                <Button x:Name="CheckUpdatesButton" Content="Check for updates" Click="CheckUpdates_Click" Margin="0,0,16,4" />
                 <CheckBox x:Name="AutostartBox" Content="Start at login" Margin="0,0,0,4"
                           VerticalAlignment="Center"
                           Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
@@ -61,6 +62,23 @@
                 Padding="14,10" CornerRadius="4"
                 Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}">
             <TextBlock x:Name="ErrorText" TextWrapping="Wrap" />
+        </Border>
+        <Border x:Name="UpdateBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,12,0,0"
+                Padding="14,10" CornerRadius="4"
+                Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}">
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel x:Name="UpdateButtons" DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                        <Button Content="What's new" Click="UpdateNotes_Click" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <Button Content="Update" Click="UpdateInstall_Click" Style="{DynamicResource AccentButtonStyle}"
+                                VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="UpdateText" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+                <ProgressBar x:Name="UpdateProgress" Margin="0,8,0,0" Height="4" Maximum="1" Visibility="Collapsed" />
+                <TextBlock x:Name="UpdateError" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+            </StackPanel>
         </Border>
         <Border x:Name="FirewallBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,12,0,0"
                 Padding="14,10" CornerRadius="4"

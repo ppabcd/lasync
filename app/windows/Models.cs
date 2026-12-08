@@ -132,6 +132,22 @@ public sealed class DaemonState
     public List<Invite>? Invites { get; set; }
     public List<SpeedReport>? Speed { get; set; }
     public List<PairRequest>? Pairing { get; set; }
+    public UpdateStatus? Update { get; set; }
+}
+
+/// In-app updates, as the core reports them (internal/core/updater.go).
+public sealed class UpdateStatus
+{
+    public string Current { get; set; } = "";
+    public string? Latest { get; set; }
+    public bool Available { get; set; }
+    public string? Notes { get; set; }
+    public string? Url { get; set; }
+    public bool Checking { get; set; }
+    public bool Installing { get; set; }
+    public double Progress { get; set; }
+    public bool Installed { get; set; }
+    public string? Error { get; set; }
 }
 
 /// A connect request waiting for confirmation on this PC.

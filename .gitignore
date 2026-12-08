@@ -17,3 +17,6 @@ Thumbs.db
 .lasync/
 .oper/
 share/index.html
+
+# never commit signing keys
+*.key

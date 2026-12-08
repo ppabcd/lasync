@@ -83,6 +83,21 @@ struct DaemonState: Codable, Equatable {
     var invites: [Invite]?
     var speed: [SpeedReport]?
     var pairing: [PairRequest]?
+    var update: UpdateStatus?
+}
+
+/// In-app updates, as the core reports them (internal/core/updater.go).
+struct UpdateStatus: Codable, Equatable {
+    var current: String
+    var latest: String?
+    var available: Bool
+    var notes: String?
+    var url: String?
+    var checking: Bool
+    var installing: Bool
+    var progress: Double
+    var installed: Bool
+    var error: String?
 }
 
 /// A connect request waiting for confirmation on this Mac.

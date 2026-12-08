@@ -105,6 +105,15 @@ public static class Api
     public static Task FixPowerSavingAsync() =>
         SendAsync(HttpMethod.Post, "api/fix-eee", new { }, TimeSpan.FromMinutes(3));
 
+    public static async Task<UpdateStatus> CheckForUpdateAsync()
+    {
+        var raw = await SendAsync(HttpMethod.Post, "api/update/check", null, TimeSpan.FromSeconds(30));
+        return JsonSerializer.Deserialize<UpdateStatus>(raw, Json) ?? new UpdateStatus();
+    }
+
+    public static Task InstallUpdateAsync() =>
+        SendAsync(HttpMethod.Post, "api/update/install", null, TimeSpan.FromSeconds(10));
+
     private static async Task<string> SendAsync(HttpMethod method, string path, object? body, TimeSpan timeout)
     {
         using var cts = new CancellationTokenSource(timeout);

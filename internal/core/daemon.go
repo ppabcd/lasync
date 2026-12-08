@@ -9,10 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"lansync/internal/appdir"
-	"lansync/internal/fsutil"
-	"lansync/internal/identity"
-	"lansync/internal/netlink"
 	"log"
 	"net"
 	"net/http"
@@ -22,6 +18,11 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"lansync/internal/appdir"
+	"lansync/internal/fsutil"
+	"lansync/internal/identity"
+	"lansync/internal/netlink"
 )
 
 const (
@@ -41,6 +42,7 @@ type Daemon struct {
 	speed   *speedTable
 	id      *identity.Identity
 	pair    *pairMgr
+	upd     *updater
 }
 
 // Ports are the ports this app listens on, for the firewall rules.
@@ -99,6 +101,7 @@ func NewAt(recvDir, configDir string) (*Daemon, error) {
 		return nil, fmt.Errorf("TLS identity: %w", err)
 	}
 	d.pair = newPairMgr(d, configDir)
+	d.upd = newUpdater(d)
 	return d, nil
 }
 
@@ -138,7 +141,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 		return fmt.Errorf("%w (API %s: %v)", ErrAlreadyRunning, ControlAddr, err)
 	}
 
-	log.Printf("🔎 %s (%s) ready. Incoming files are saved to %s", d.me.Name, d.me.OS, d.uploads.dir)
+	log.Printf("🔎 %s (%s) ready, LaSync %s. Incoming files are saved to %s", d.me.Name, d.me.OS, Version, d.uploads.dir)
 	for _, l := range localAddrs() {
 		log.Printf("   local path: %-8s %s", l.Iface, l.IP)
 	}
@@ -148,6 +151,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 	go d.announceLoop(ctx)
 	go d.sync.run(ctx)
 	go d.pair.watchConnections(ctx.Done())
+	go d.upd.checkDaily(ctx)
 	go d.listenLoop(udp)
 	go ctlSrv.Serve(ctlLn)
 	go peerSrv.ServeTLS(peerLn, "", "")

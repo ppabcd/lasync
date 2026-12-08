@@ -23,6 +23,9 @@ struct ContentView: View {
             if let hint = store.hint {
                 Notice(symbol: "tortoise.fill", tint: .orange, text: hint)
             }
+            if let up = store.update, up.available || up.installing {
+                UpdateBanner(update: up)
+            }
 
             PanelTabBar(tab: $tab, invites: store.invites.count, active: store.activeTransfers)
                 .padding(.horizontal, 10)
@@ -56,6 +59,7 @@ struct ContentView: View {
                 }
                 MenuRow(title: "Open Received Folder") { store.openReceivedFolder() }
                 MenuRow(title: "View Log") { store.openLog() }
+                MenuRow(title: "Check for Updates…") { store.checkForUpdates() }
                 MenuRow(title: "Quit LaSync") { NSApp.terminate(nil) }
             }
             .padding(6)

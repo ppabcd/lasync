@@ -155,6 +155,7 @@ public partial class MainWindow : Window
 
         NotifyNew(s.Received ?? []);
         NotifyPairing(s.Pairing ?? []);
+        RenderUpdate(s.Update);
         RenderFolders(s);
     }
 

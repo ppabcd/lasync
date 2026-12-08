@@ -23,12 +23,13 @@ import (
 	"crypto/x509/pkix"
 	"encoding/hex"
 	"encoding/pem"
-	"lansync/internal/fsutil"
 	"log"
 	"math/big"
 	"os"
 	"path/filepath"
 	"time"
+
+	"lansync/internal/fsutil"
 )
 
 // Identity is this device's certificate and its fingerprint.

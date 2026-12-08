@@ -61,5 +61,11 @@ git tag -a --cleanup=verbatim vX.Y.Z -m "vX.Y.Z: <summary>" -m "<release notes>"
 git push origin vX.Y.Z        # the Release workflow does the rest
 ```
 
+The workflow also writes `SHA256SUMS` and signs it (`SHA256SUMS.sig`) with the
+`UPDATE_SIGNING_KEY` repository secret, so the in-app updater accepts the release; without the
+secret the release fails rather than ship unsigned. The key's public half is
+`internal/update/verify.go` `PublicKey`; the private half is kept offline by the maintainer.
+Version numbers reach the core with `-ldflags -X lansync/internal/core.Version=…` (build scripts).
+
 If the workflow cannot run, build the same assets by hand, create the release as a draft, attach
 all of them, and only then publish it.

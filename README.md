@@ -66,6 +66,16 @@ lansync connect <device>          # compare the 6-digit code with the other scre
 
 If a firewall is active, open `47100/udp` and `47101/tcp` for the local network.
 
+### Updates
+
+LaSync checks for a new release once a day. When there is one, the app shows **Update**: one
+click downloads it, verifies it and restarts LaSync on the new version. You can also use **Check
+for updates** in the app, or `lansync update` on a server (`sudo lansync update`, then restart the
+service).
+
+Every release is signed in CI with an Ed25519 key; the app has the public key built in and
+installs an update only if the signature over `SHA256SUMS` and the installer's hash both match.
+
 ## Usage
 
 1. Open LaSync on both computers and connect them with a LAN cable, or put them on the same Wi-Fi.
@@ -137,10 +147,11 @@ internal/core/      discovery, pairing, transfer, folder sync, local API
 internal/netlink/   cable speed, power saving, Windows Firewall, binding to an interface
 internal/identity/  the device's TLS key and certificate
 internal/stall/     gives up on transfers that stop moving (a pulled cable)
+internal/update/    in-app updates: find, verify and install a release
 internal/appdir/    config folder
 internal/fsutil/    small file helpers
 deploy/linux/       systemd unit and installer for servers
-scripts/            build-cli.sh
+scripts/            build-cli.sh, signsums (release signing)
 assets/             app icon (make-icons.sh regenerates .icns and .ico)
 ```
 
@@ -151,7 +162,9 @@ assets/             app icon (make-icons.sh regenerates .icns and .ico)
   commit messages of a pull request.
 - **[Release](.github/workflows/release.yml)** runs when a `vX.Y.Z` tag is pushed: it checks the
   app versions match the tag, builds the Mac `.dmg`, the Windows installer and the Linux tarballs,
-  and publishes the GitHub release with all of them attached. It can also be started by hand as a
+  signs their `SHA256SUMS` for the in-app updater (`UPDATE_SIGNING_KEY` secret, see
+  [scripts/signsums](scripts/signsums/main.go)), and publishes the GitHub release with all of them
+  attached. It can also be started by hand as a
   dry run that publishes nothing.
 
 ## Contributing

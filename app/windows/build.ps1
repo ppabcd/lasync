@@ -16,9 +16,11 @@ $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $out = Join-Path $root 'bin\LaSync-win'
 
-Write-Host '• Go core'
+$ver = ([xml](Get-Content (Join-Path $PSScriptRoot 'LaSync.csproj'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+
+Write-Host "• Go core $ver"
 Push-Location $root
-go build -trimpath -ldflags '-s -w' -o bin\lansync.exe .\cmd\lansync
+go build -trimpath -ldflags "-s -w -X lansync/internal/core.Version=$ver" -o bin\lansync.exe .\cmd\lansync
 if ($LASTEXITCODE) { throw 'go build failed' }
 Pop-Location
 
@@ -51,7 +53,6 @@ if ($Release) {
     if (-not $iscc) { $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe' }
     if (-not (Test-Path $iscc)) { $iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
     if (-not (Test-Path $iscc)) { throw 'Inno Setup 6 not found (winget install JRSoftware.InnoSetup)' }
-    $ver = ([xml](Get-Content (Join-Path $PSScriptRoot 'LaSync.csproj'))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
     & $iscc "/DAppVersion=$ver" "/DSourceDir=$out" (Join-Path $PSScriptRoot 'installer.iss')
     if ($LASTEXITCODE) { throw 'ISCC failed' }
     Write-Host "✅ $(Join-Path $root "bin\release\LaSync-$ver-windows-setup.exe")"
