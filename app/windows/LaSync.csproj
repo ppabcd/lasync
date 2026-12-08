@@ -29,7 +29,7 @@
 
   <ItemGroup>
     <!-- the Go core, built first by build.ps1 into bin\lansync.exe -->
-    <None Include="..\..\bin\lansync.exe" Link="lansync.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\bin\lansync.exe')" />
+    <None Include="..\..\bin\lansync.exe" Link="lansync.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\bin\lansync.exe')" />
   </ItemGroup>
 
 </Project>

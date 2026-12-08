@@ -28,6 +28,8 @@ if ($Release) { $pub += @('-p:IncludeNativeLibrariesForSelfExtract=true', '-p:En
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 dotnet publish (Join-Path $PSScriptRoot 'LaSync.csproj') -c Release -r win-x64 @pub -o $out
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
+# The core sits next to LaSync.exe, never inside the single-file bundle.
+Copy-Item (Join-Path $root 'bin\lansync.exe') $out -Force
 Write-Host "✅ $(Join-Path $out 'LaSync.exe')"
 
 if ($Install) {
