@@ -83,7 +83,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          path: assets
+          path: dist
           merge-multiple: true
       - name: release notes from the tag annotation
         run: |
@@ -94,10 +94,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -la assets
+          ls -la dist
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" assets/* --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
             gh release edit "$GITHUB_REF_NAME" --draft=false
           else
-            gh release create "$GITHUB_REF_NAME" --title "LaSync ${GITHUB_REF_NAME#v}" --notes-file notes.md assets/*
+            gh release create "$GITHUB_REF_NAME" --title "LaSync ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*
           fi
