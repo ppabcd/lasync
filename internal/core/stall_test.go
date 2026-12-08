@@ -24,7 +24,10 @@ func TestStalledUploadIsGivenUpQuickly(t *testing.T) {
 	if err == nil {
 		t.Fatal("a stalled upload must fail")
 	}
-	if took := time.Since(t0); took > stall.After+3*time.Second {
-		t.Fatalf("took %v, want about %v", took, stall.After)
+	// The stall check (stall.After without progress) must end it well before the request
+	// timeout. Not tighter: on Windows the loopback buffers take a few seconds to fill
+	// before progress stops at all.
+	if took := time.Since(t0); took > chunkTimeout-5*time.Second {
+		t.Fatalf("took %v: the stall check (%v) did not end it before the %v timeout", took, stall.After, chunkTimeout)
 	}
 }
